@@ -1,0 +1,53 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>GravitasRelationships</AssemblyName>
+    <RootNamespace>GravitasRelationships</RootNamespace>
+    <Nullable>disable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <PackageReference Include="Krafs.Publicizer" Version="2.3.2" PrivateAssets="all" />
+    <Publicize Include="Assembly-CSharp;Assembly-CSharp-firstpass" />
+    <!-- Event vs backing-field clashes once publicized. -->
+    <DoNotPublicize Include="Assembly-CSharp-firstpass:KButton.onClick" />
+    <DoNotPublicize Include="Assembly-CSharp-firstpass:KToggle.onValueChanged" />
+    <DoNotPublicize Include="Assembly-CSharp-firstpass:KSlider.onDrag" />
+    <DoNotPublicize Include="Assembly-CSharp:Components+Cmps`1.OnAdd" />
+    <DoNotPublicize Include="Assembly-CSharp:Components+Cmps`1.OnRemove" />
+    <DoNotPublicize Include="Assembly-CSharp:DiscoveredResources.OnDiscover" />
+    <!-- Our KMonoBehaviours override these protected virtuals as protected. -->
+    <DoNotPublicize Include="Assembly-CSharp-firstpass:KMonoBehaviour.OnPrefabInit" />
+    <DoNotPublicize Include="Assembly-CSharp-firstpass:KMonoBehaviour.OnSpawn" />
+    <DoNotPublicize Include="Assembly-CSharp-firstpass:KMonoBehaviour.OnCleanUp" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Private=false: a game DLL copied into the mod folder would be loaded as a mod assembly. -->
+    <Reference Include="Assembly-CSharp" HintPath="$(GameManaged)\Assembly-CSharp.dll" Private="false" />
+    <Reference Include="Assembly-CSharp-firstpass" HintPath="$(GameManaged)\Assembly-CSharp-firstpass.dll" Private="false" />
+    <Reference Include="0Harmony" HintPath="$(GameManaged)\0Harmony.dll" Private="false" />
+    <Reference Include="Newtonsoft.Json" HintPath="$(GameManaged)\Newtonsoft.Json.dll" Private="false" />
+    <Reference Include="UnityEngine" HintPath="$(GameManaged)\UnityEngine.dll" Private="false" />
+    <Reference Include="UnityEngine.CoreModule" HintPath="$(GameManaged)\UnityEngine.CoreModule.dll" Private="false" />
+    <Reference Include="UnityEngine.UIModule" HintPath="$(GameManaged)\UnityEngine.UIModule.dll" Private="false" />
+    <Reference Include="UnityEngine.UI" HintPath="$(GameManaged)\UnityEngine.UI.dll" Private="false" />
+    <Reference Include="UnityEngine.TextRenderingModule" HintPath="$(GameManaged)\UnityEngine.TextRenderingModule.dll" Private="false" />
+    <Reference Include="UnityEngine.InputLegacyModule" HintPath="$(GameManaged)\UnityEngine.InputLegacyModule.dll" Private="false" />
+    <Reference Include="UnityEngine.ImageConversionModule" HintPath="$(GameManaged)\UnityEngine.ImageConversionModule.dll" Private="false" />
+    <Reference Include="Unity.TextMeshPro" HintPath="$(GameManaged)\Unity.TextMeshPro.dll" Private="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="mod.yaml;mod_info.yaml" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\LICENSE" Link="LICENSE" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- Opt-in: -p:Deploy=true copies the mod into mods\Dev\GravitasRelationships of OniUserDir. -->
+  <Target Name="DeployToDevFolder" AfterTargets="Build" Condition="'$(Deploy)' == 'true'">
+    <ItemGroup>
+      <DeployFiles Include="$(OutDir)GravitasRelationships.dll;$(OutDir)mod.yaml;$(OutDir)mod_info.yaml;$(OutDir)LICENSE" />
+    </ItemGroup>
+    <Copy SourceFiles="@(DeployFiles)" DestinationFolder="$(OniUserDir)\mods\Dev\GravitasRelationships" />
+  </Target>
+</Project>

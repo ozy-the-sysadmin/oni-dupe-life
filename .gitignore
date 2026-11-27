@@ -1,0 +1,7 @@
+bin/
+obj/
+*.user
+.vs/
+# Local-only: screenshots and design previews (may contain art extracted from the game)
+_previews/
+_testshots/

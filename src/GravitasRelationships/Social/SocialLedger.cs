@@ -1,0 +1,310 @@
+using System;
+using System.Collections.Generic;
+using GravitasRelationships.Core;
+using Klei.AI;
+using KSerialization;
+using UnityEngine;
+
+namespace GravitasRelationships.Social
+{
+    /// <summary>
+    /// The colony's relationships: one record per pair of Duplicants that ever interacted, and the social log. Lives on
+    /// the colony's SaveGame object; a save loads without the mod (the game skips components it does not know).
+    ///
+    /// Model (design file, "Progression model"): chat lines move a pair's <see cref="PairData.Mood"/> towards a capped
+    /// level; moments leave memories that fade; the <see cref="PairData.Bond"/> follows baseline + mood + memories with a
+    /// lag; ties form and end on the bond with hysteresis. Routine contact therefore holds pairs near the middle and
+    /// only rare moments make friends, partners or rivals.
+    /// </summary>
+    [SerializationConfig(MemberSerialization.OptIn)]
+    public sealed partial class SocialLedger : KMonoBehaviour, ISim1000ms, ISim4000ms
+    {
+        public static SocialLedger Instance { get; private set; }
+
+        [Serialize] private List<PairData> pairs = new List<PairData>();
+        [Serialize] private List<LogEntry> log = new List<LogEntry>();
+
+        private readonly Dictionary<long, PairData> byKey = new Dictionary<long, PairData>();
+        private readonly System.Random random = new System.Random();
+
+        public IReadOnlyList<PairData> Pairs => pairs;
+
+        public IReadOnlyList<LogEntry> Log => log;
+
+        protected override void OnPrefabInit()
+        {
+            base.OnPrefabInit();
+            Instance = this;
+        }
+
+        protected override void OnSpawn()
+        {
+            base.OnSpawn();
+            byKey.Clear();
+            pairs.RemoveAll(p => p == null || p.A == p.B);
+            foreach (PairData p in pairs)
+            {
+                p.Memories ??= new List<MemoryData>();
+                byKey[PairData.Key(p.A, p.B)] = p;
+            }
+            log.RemoveAll(e => e == null);
+        }
+
+        protected override void OnCleanUp()
+        {
+            if (Instance == this)
+            {
+                Instance = null;
+            }
+            base.OnCleanUp();
+        }
+
+        // ---- Lookup ----
+
+        public static int IdOf(Component c) => c != null && c.TryGetComponent(out KPrefabID id) ? id.InstanceID : 0;
+
+        public PairData Find(int x, int y) => byKey.TryGetValue(PairData.Key(x, y), out PairData p) ? p : null;
+
+        private PairData Get(MinionIdentity x, MinionIdentity y)
+        {
+            int a = IdOf(x), b = IdOf(y);
+            if (a == 0 || b == 0 || a == b)
+            {
+                return null;
+            }
+            long key = PairData.Key(a, b);
+            if (!byKey.TryGetValue(key, out PairData p))
+            {
+                p = new PairData { A = Math.Min(a, b), B = Math.Max(a, b), LastSameWorld = Now };
+                pairs.Add(p);
+                byKey[key] = p;
+            }
+            if (float.IsNaN(p.Compatibility))
+            {
+                p.Compatibility = Compatibility.Of(x, y);
+            }
+            return p;
+        }
+
+        public static float Now => GameClock.Instance != null ? GameClock.Instance.GetTimeInCycles() : 0f;
+
+        public static int Cycle => GameClock.Instance != null ? GameClock.Instance.GetCycle() : 0;
+
+        // ---- Events from the game ----
+
+        /// <summary>A chat line between <paramref name="talker"/> and <paramref name="listener"/>.</summary>
+        public void OnChatLine(MinionIdentity talker, MinionIdentity listener, bool happy, float weight)
+        {
+            PairData p = Get(talker, listener);
+            if (p == null)
+            {
+                return;
+            }
+            // Incompatible pairs misread friendly lines; well-matched ones shrug off grumbles.
+            float c = p.Compatibility;
+            if (happy && c < 0f && random.NextDouble() < -c * Tuning.CompatibilityFlip)
+            {
+                happy = false;
+            }
+            else if (!happy && c > 0f && random.NextDouble() < c * Tuning.CompatibilityFlip)
+            {
+                happy = true;
+            }
+            float target = happy ? Tuning.MoodCap : -Tuning.MoodCap;
+            p.Mood += (target - p.Mood) * Tuning.MoodStep * weight;
+        }
+
+        /// <summary>
+        /// Something happened between two Duplicants. <paramref name="actor"/> did it (or null when shared). Returns false
+        /// when the same moment already happened to this pair this cycle.
+        /// </summary>
+        public bool AddMoment(MinionIdentity x, MinionIdentity y, MomentKind kind, MinionIdentity actor = null)
+        {
+            PairData p = Get(x, y);
+            if (p == null)
+            {
+                return false;
+            }
+            float now = Now;
+            float value = Moments.Value(kind);
+            MemoryData same = p.Memories.Find(m => m.Kind == kind && m.Actor == IdOf(actor));
+            if (same != null)
+            {
+                if (Mathf.FloorToInt(same.Start) == Mathf.FloorToInt(now))
+                {
+                    return false;
+                }
+                // A repeat refreshes the memory instead of stacking.
+                if (Mathf.Abs(same.Current(now)) < Mathf.Abs(value))
+                {
+                    same.Value = value;
+                    same.Start = now;
+                }
+            }
+            else
+            {
+                p.Memories.Add(new MemoryData { KindValue = (int)kind, Actor = IdOf(actor), Value = value, Start = now });
+                if (p.Memories.Count > Tuning.MaxMemoriesPerPair)
+                {
+                    p.Memories.Sort((m1, m2) => Mathf.Abs(m1.Current(now)).CompareTo(Mathf.Abs(m2.Current(now))));
+                    p.Memories.RemoveAt(0);
+                }
+            }
+            if (Moments.Notable(kind))
+            {
+                MinionIdentity first = actor != null ? actor : x;
+                MinionIdentity second = first == x ? y : x;
+                AddLog(LogKind.Moment, first.GetProperName(), second.GetProperName(), kind);
+            }
+            return true;
+        }
+
+        /// <summary>A Duplicant died: friends and partners grieve; the dead one's pairs are dropped.</summary>
+        public void OnDied(MinionIdentity dead)
+        {
+            int id = IdOf(dead);
+            if (id == 0)
+            {
+                return;
+            }
+            Dictionary<int, MinionIdentity> live = LiveById();
+            for (int i = pairs.Count - 1; i >= 0; i--)
+            {
+                PairData p = pairs[i];
+                if (!p.Involves(id))
+                {
+                    continue;
+                }
+                if ((p.Tie == Tie.Friend || p.Tie == Tie.Partner) && live.TryGetValue(p.Other(id), out MinionIdentity survivor) && survivor != null)
+                {
+                    SocialEffects.Add(survivor, p.Tie == Tie.Partner ? SocialEffects.Bereaved : SocialEffects.Grieving);
+                    AddLog(LogKind.Grief, survivor.GetProperName(), dead.GetProperName());
+                }
+                byKey.Remove(PairData.Key(p.A, p.B));
+                pairs.RemoveAt(i);
+            }
+        }
+
+        // ---- Update ----
+
+        public void Sim1000ms(float dt)
+        {
+            try
+            {
+                float now = Now;
+                float moodKeep = Mathf.Exp(-dt / Tuning.MoodFade);
+                float follow = 1f - Mathf.Exp(-dt / Tuning.BondLag);
+                Dictionary<int, MinionIdentity> live = null;
+                foreach (PairData p in pairs)
+                {
+                    p.Mood *= moodKeep;
+                    p.Memories.RemoveAll(m => Mathf.Abs(m.Current(now)) < Tuning.MemoryForget);
+                    if (float.IsNaN(p.Compatibility))
+                    {
+                        live ??= LiveById();
+                        p.Compatibility = live.TryGetValue(p.A, out MinionIdentity a) && live.TryGetValue(p.B, out MinionIdentity b)
+                            ? Compatibility.Of(a, b) : 0f;
+                    }
+                    float target = Mathf.Clamp(p.Compatibility * Tuning.CompatibilityWeight + p.Mood + p.MemorySum(now),
+                        -Tuning.BondMax, Tuning.BondMax);
+                    p.Bond += (target - p.Bond) * follow;
+                    UpdateTie(p, ref live);
+                }
+            }
+            catch (Exception e)
+            {
+                Core.Log.WarnOnce("SocialLedger.Sim1000ms", e);
+            }
+        }
+
+        private void UpdateTie(PairData p, ref Dictionary<int, MinionIdentity> live)
+        {
+            Tie old = p.Tie;
+            Tie now = old;
+            switch (old)
+            {
+                case Tie.None:
+                    if (p.Bond >= Tuning.FriendForm) now = Tie.Friend;
+                    else if (p.Bond <= Tuning.RivalForm) now = Tie.Rival;
+                    break;
+                case Tie.Friend:
+                    if (p.Bond < Tuning.FriendHold) now = Tie.None;
+                    else if (p.Bond >= Tuning.PartnerForm && !HasPartner(p.A) && !HasPartner(p.B)) now = Tie.Partner;
+                    break;
+                case Tie.Partner:
+                    if (p.Bond < Tuning.PartnerHold) now = p.Bond >= Tuning.FriendHold ? Tie.Friend : Tie.None;
+                    break;
+                case Tie.Rival:
+                    if (p.Bond > Tuning.RivalHold) now = Tie.None;
+                    break;
+            }
+            if (now == old)
+            {
+                return;
+            }
+            p.Tie = now;
+            live ??= LiveById();
+            string a = live.TryGetValue(p.A, out MinionIdentity ma) && ma != null ? ma.GetProperName() : "?";
+            string b = live.TryGetValue(p.B, out MinionIdentity mb) && mb != null ? mb.GetProperName() : "?";
+            switch (now)
+            {
+                case Tie.Friend: AddLog(old == Tie.Partner ? LogKind.PartnersEnded : LogKind.BecameFriends, a, b); break;
+                case Tie.Partner: AddLog(LogKind.BecamePartners, a, b); break;
+                case Tie.Rival: AddLog(LogKind.BecameRivals, a, b); break;
+                case Tie.None:
+                    AddLog(old == Tie.Rival ? LogKind.MadeUp : old == Tie.Partner ? LogKind.PartnersEnded : LogKind.Drifted, a, b);
+                    break;
+            }
+        }
+
+        public bool HasPartner(int id)
+        {
+            foreach (PairData p in pairs)
+            {
+                if (p.Tie == Tie.Partner && p.Involves(id))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        public void AddLog(LogKind kind, string a, string b, MomentKind moment = 0)
+        {
+            log.Add(new LogEntry { Cycle = Cycle, KindValue = (int)kind, NameA = a, NameB = b, MomentValue = (int)moment });
+            if (log.Count > Tuning.MaxLogEntries)
+            {
+                log.RemoveRange(0, log.Count - Tuning.MaxLogEntries);
+            }
+        }
+
+        public static Dictionary<int, MinionIdentity> LiveById()
+        {
+            Dictionary<int, MinionIdentity> live = new Dictionary<int, MinionIdentity>();
+            foreach (MinionIdentity m in Components.LiveMinionIdentities.Items)
+            {
+                int id = IdOf(m);
+                if (id != 0)
+                {
+                    live[id] = m;
+                }
+            }
+            return live;
+        }
+
+        /// <summary>The pairs of one Duplicant, strongest first (by absolute bond).</summary>
+        public List<PairData> PairsOf(int id)
+        {
+            List<PairData> result = new List<PairData>();
+            foreach (PairData p in pairs)
+            {
+                if (p.Involves(id))
+                {
+                    result.Add(p);
+                }
+            }
+            result.Sort((x, y) => Mathf.Abs(y.Bond).CompareTo(Mathf.Abs(x.Bond)));
+            return result;
+        }
+    }
+}

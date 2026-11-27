@@ -1,0 +1,334 @@
+// In-game lab for Gravitas Relationships, run with the Gravitas Toolkit harness:
+//   probe.ps1 start -Background -ExtraMods ..\..\oni-relationships\src\GravitasRelationships\GravitasRelationships.csproj
+//   probe.ps1 test <path>\RelationshipsLab.cs ToolkitTests.RelationshipsLab.Run "check;natural:120" -Background
+// Steps (';'-separated):
+//   check          ledger, effects, Shared Quarters registered
+//   natural:<s>    run the game <s> game seconds untouched and report what the real hooks recorded
+//   find; carve    a 14x7 sealed room near the colony (origin kept in the state folder)
+//   room           two Comfy Beds and two flower pots in it; checks the room is Shared Quarters
+//   stage          the first three Duplicants (by name): A+B partners, B+C friends, A+C rivals, C's print day today
+//   sleep          A and B on an all-sleep schedule in the room's beds until both sleep; checks "Slept beside my partner"
+//   wake           their schedules back
+//   bio:<i>        select Duplicant i (by name), open the Bio tab, scroll to the Relationships section
+//   log            open the social log
+//   rooms          room overlay over the lab
+//   close          close dialogs, deselect, overlay off
+//   run:<s>        run <s> game seconds
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using GravitasRelationships.Rooms;
+using GravitasRelationships.Social;
+using Klei.AI;
+using UnityEngine;
+using static ToolkitTests.TestLab;
+
+namespace ToolkitTests
+{
+    public static class RelationshipsLab
+    {
+        private const int LabW = 14, LabH = 7;
+        private static readonly int[][] Interiors = { new[] { 1, 1, 12, 5 } };
+        private static int labX, labY, labWorld = -1;
+        private static string LabFile => Path.Combine(Kit.StateDir, "relationships-lab.txt");
+        private static readonly Dictionary<string, GameObject> objs = new Dictionary<string, GameObject>();
+        private static Schedule testSchedule;
+        private static readonly Dictionary<MinionIdentity, Schedule> oldSchedules = new Dictionary<MinionIdentity, Schedule>();
+
+        public static IEnumerator Run(string arg, StringBuilder o)
+        {
+            Report r = new Report("Relationships " + arg, o);
+            LoadLab();
+            foreach (string raw in arg.Split(';'))
+            {
+                string step = raw.Trim();
+                if (step.Length == 0) continue;
+                o.Append("> ").Append(step).Append('\n');
+                string[] p = step.Split(':');
+                IEnumerator e = null;
+                try
+                {
+                    switch (p[0])
+                    {
+                        case "check": Check(o, r); break;
+                        case "natural": e = Natural(F(p[1]), o, r); break;
+                        case "find": e = FindLab(o, r); break;
+                        case "carve": e = CarveLab(o, r); break;
+                        case "room": e = Room(o, r); break;
+                        case "stage": Stage(o, r); e = RunFor(2f); break;
+                        case "sleep": e = Sleep(o, r); break;
+                        case "wake": Wake(o); break;
+                        case "bio": e = Bio(int.Parse(p[1]), o, r); break;
+                        case "log": GravitasRelationships.Ui.SocialLogDialog.Open(); e = Kit.Frames(10); break;
+                        case "rooms": e = RoomsOverlay(); break;
+                        case "close": e = Close(); break;
+                        case "run": e = RunFor(F(p[1])); break;
+                        default: r.Check(false, "known step " + p[0]); break;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    r.Check(false, "step " + step, ex.ToString());
+                }
+                if (e != null)
+                {
+                    while (true)
+                    {
+                        object cur;
+                        try
+                        {
+                            if (!e.MoveNext()) break;
+                            cur = e.Current;
+                        }
+                        catch (Exception ex)
+                        {
+                            r.Check(false, "step " + step, ex.ToString());
+                            break;
+                        }
+                        yield return cur;
+                    }
+                }
+            }
+            o.Append(r.Summary()).Append('\n');
+        }
+
+        private static List<MinionIdentity> Dupes() => Kit.Dupes().OrderBy(m => m.GetProperName()).ToList();
+
+        private static void Check(StringBuilder o, Report r)
+        {
+            r.Check(SocialLedger.Instance != null, "ledger on the colony");
+            foreach (string id in new[] { SocialEffects.Company, SocialEffects.PartnerCompany, SocialEffects.Friction, SocialEffects.SleptTogether,
+                SocialEffects.Missing, SocialEffects.Grieving, SocialEffects.Bereaved, SocialEffects.PrintDay })
+            {
+                r.Check(Db.Get().effects.TryGet(id) != null, "effect " + id);
+            }
+            r.Check(SharedQuarters.Type != null && Db.Get().RoomTypes.TryGet(SharedQuarters.Id) != null, "Shared Quarters registered");
+            r.Check(Db.Get().RoomTypes.Bedroom.upgrade_paths.Contains(SharedQuarters.Type), "Luxury Barracks upgrades to Shared Quarters");
+            o.Append("  dupes ").Append(string.Join(", ", Dupes().Select(m => m.GetProperName()))).Append('\n');
+            Report(o);
+        }
+
+        private static void Report(StringBuilder o)
+        {
+            SocialLedger l = SocialLedger.Instance;
+            if (l == null) return;
+            Dictionary<int, MinionIdentity> live = SocialLedger.LiveById();
+            Func<int, string> name = id => live.TryGetValue(id, out MinionIdentity m) ? m.GetProperName() : "#" + id;
+            o.Append("  pairs ").Append(l.Pairs.Count).Append(", log ").Append(l.Log.Count).Append('\n');
+            float now = SocialLedger.Now;
+            foreach (PairData p in l.Pairs)
+            {
+                o.Append("   ").Append(name(p.A)).Append('-').Append(name(p.B)).Append(" tie=").Append(p.Tie).Append(" bond=").Append(K(p.Bond))
+                    .Append(" mood=").Append(K(p.Mood)).Append(" compat=").Append(K(p.Compatibility)).Append(" mem=")
+                    .Append(string.Join(",", p.Memories.Select(m => m.Kind + ":" + K(m.Current(now))))).Append('\n');
+            }
+            foreach (LogEntry e in l.Log.Skip(Math.Max(0, l.Log.Count - 12)))
+            {
+                o.Append("   log c").Append(e.Cycle).Append(' ').Append(e.Describe()).Append('\n');
+            }
+        }
+
+        private static IEnumerator Natural(float seconds, StringBuilder o, Report r)
+        {
+            SocialLedger l = SocialLedger.Instance;
+            int pairsBefore = l.Pairs.Count;
+            float moodBefore = l.Pairs.Sum(p => Mathf.Abs(p.Mood));
+            yield return RunFor(seconds, 3);
+            float moodAfter = l.Pairs.Sum(p => Mathf.Abs(p.Mood));
+            o.Append("  pairs ").Append(pairsBefore).Append(" -> ").Append(l.Pairs.Count).Append(", |mood| sum ").Append(K(moodBefore)).Append(" -> ").Append(K(moodAfter)).Append('\n');
+            r.Check(l.Pairs.Count > 0, "the colony's own chats, meals or breaks created pairs");
+            Report(o);
+        }
+
+        // ---- Lab ----
+
+        private static void LoadLab()
+        {
+            if (labWorld >= 0 || !File.Exists(LabFile)) return;
+            int[] v = Array.ConvertAll(File.ReadAllText(LabFile).Trim().Split(','), int.Parse);
+            labX = v[0]; labY = v[1]; labWorld = v[2];
+        }
+
+        private static int L(int x, int y) => Grid.XYToCell(labX + x, labY + y);
+
+        private static IEnumerator FindLab(StringBuilder o, Report r)
+        {
+            labWorld = -1;
+            MinionIdentity d = Dupes().First();
+            int home = d.GetMyWorldId();
+            Vector2I c = Grid.PosToXY(d.transform.position);
+            WorldContainer wc = ClusterManager.Instance.GetWorld(home);
+            int minX = (int)wc.minimumBounds.x + 4, minY = (int)wc.minimumBounds.y + 4, maxX = (int)wc.maximumBounds.x - 4 - LabW, maxY = (int)wc.maximumBounds.y - 4 - LabH;
+            List<Vector2I> list = new List<Vector2I>();
+            for (int y = minY; y <= maxY; y += 2)
+                for (int x = minX; x <= maxX; x += 2)
+                    list.Add(new Vector2I(x, y));
+            list.Sort((a, b) => (Math.Abs(a.x - c.x) + Math.Abs(a.y - c.y)).CompareTo(Math.Abs(b.x - c.x) + Math.Abs(b.y - c.y)));
+            foreach (Vector2I p in list)
+            {
+                if (!Fits(p.x, p.y, home)) continue;
+                labX = p.x; labY = p.y; labWorld = home;
+                File.WriteAllText(LabFile, labX + "," + labY + "," + labWorld);
+                o.Append("  lab ").Append(labX).Append(',').Append(labY).Append(" world ").Append(home).Append('\n');
+                r.Check(true, "lab place found");
+                yield break;
+            }
+            r.Check(false, "lab place found (nothing carved)");
+        }
+
+        private static bool Fits(int x0, int y0, int w)
+        {
+            if (x0 < 10 || y0 < 10) return false;
+            for (int y = y0 - 2; y < y0 + LabH + 2; y++)
+                for (int x = x0 - 2; x < x0 + LabW + 2; x++)
+                {
+                    int cell = Grid.XYToCell(x, y);
+                    if (!Grid.IsValidCell(cell) || Grid.WorldIdx[cell] != w || Grid.Element[cell].id == SimHashes.Unobtanium) return false;
+                    if (Grid.Temperature[cell] > 318f || Grid.Temperature[cell] < 263f) return false;
+                    if (Grid.Element[cell].IsLiquid) return false;
+                    for (int l = 0; l < (int)ObjectLayer.NumLayers; l++)
+                        if (l != (int)ObjectLayer.Pickupables && Grid.Objects[cell, l] != null) return false;
+                }
+            return true;
+        }
+
+        private static IEnumerator CarveLab(StringBuilder o, Report r)
+        {
+            if (!r.Check(labWorld >= 0, "lab found")) yield break;
+            int[] deleted = new int[1];
+            yield return Carve(labX, labY, LabW, LabH, Interiors, deleted);
+            r.Check(Grid.Solid[L(0, 0)] && !Grid.Solid[L(3, 3)], "lab carved");
+            CameraController.Instance.SnapTo(new Vector3(labX + LabW / 2f, labY + LabH / 2f, CameraController.Instance.transform.position.z), 9f);
+        }
+
+        private static IEnumerator Room(StringBuilder o, Report r)
+        {
+            if (!r.Check(labWorld >= 0, "lab found")) yield break;
+            objs["BED1"] = Build("LuxuryBed", L(2, 1), o, "2,1");
+            objs["BED2"] = Build("LuxuryBed", L(6, 1), o, "6,1");
+            objs["POT1"] = Build("FlowerVase", L(9, 1), o, "9,1");
+            objs["POT2"] = Build("FlowerVase", L(11, 1), o, "11,1");
+            yield return RunFor(2f);
+            Room room = Game.Instance.roomProber.GetRoomOfGameObject(objs["BED1"]);
+            o.Append("  room ").Append(room == null ? "none" : room.roomType.Id + " cells=" + room.cavity.NumCells).Append('\n');
+            r.Check(room != null && room.roomType == SharedQuarters.Type, "the room is Shared Quarters");
+        }
+
+        // ---- Staging ----
+
+        private static void Stage(StringBuilder o, Report r)
+        {
+            List<MinionIdentity> d = Dupes();
+            if (!r.Check(d.Count >= 3, "three Duplicants")) return;
+            SocialLedger l = SocialLedger.Instance;
+            MinionIdentity a = d[0], b = d[1], c = d[2];
+            // Real moments through the ledger's own entry point, then the bond set where the moments would take cycles.
+            l.AddMoment(a, b, MomentKind.Balloon, b);
+            l.AddMoment(a, b, MomentKind.FlewTogether);
+            l.AddMoment(a, b, MomentKind.SharedMeal);
+            l.AddMoment(b, c, MomentKind.SharedBreak);
+            l.AddMoment(b, c, MomentKind.PhoneChat);
+            l.AddMoment(a, c, MomentKind.WokeUp, c);
+            l.AddMoment(a, c, MomentKind.WailedAt, a);
+            SetBond(a, b, 78f, 24f);
+            SetBond(b, c, 52f, 18f);
+            SetBond(a, c, -55f, -20f);
+            c.arrivalTime = SocialLedger.Cycle - Tuning.PrintDayPeriod;
+            o.Append("  A=").Append(a.GetProperName()).Append(" B=").Append(b.GetProperName()).Append(" C=").Append(c.GetProperName()).Append('\n');
+        }
+
+        /// <summary>Puts a pair at a bond by setting its mood and one long memory so the bond stays there.</summary>
+        private static void SetBond(MinionIdentity x, MinionIdentity y, float bond, float mood)
+        {
+            PairData p = SocialLedger.Instance.Find(SocialLedger.IdOf(x), SocialLedger.IdOf(y));
+            p.Mood = mood;
+            p.Bond = bond;
+            // Keep the target at the bond: the rest as memories already there plus the baseline.
+            float rest = bond - mood - p.Compatibility * Tuning.CompatibilityWeight - p.MemorySum(SocialLedger.Now);
+            MemoryData big = p.Memories.OrderByDescending(m => Mathf.Abs(m.Value)).First();
+            big.Value += rest;
+        }
+
+        private static IEnumerator Sleep(StringBuilder o, Report r)
+        {
+            List<MinionIdentity> d = Dupes();
+            MinionIdentity a = d[0], b = d[1];
+            if (!r.Check(objs.ContainsKey("BED1"), "beds built (room step)")) yield break;
+            objs["BED1"].GetComponent<Assignable>().Assign(a);
+            objs["BED2"].GetComponent<Assignable>().Assign(b);
+            List<ScheduleGroup> groups = Enumerable.Repeat(Db.Get().ScheduleGroups.Sleep, 24).ToList();
+            testSchedule = ScheduleManager.Instance.AddSchedule(groups, "RelationshipsLab");
+            foreach (MinionIdentity m in new[] { a, b })
+            {
+                Schedulable s = m.GetComponent<Schedulable>();
+                Schedule old = ScheduleManager.Instance.GetSchedule(s);
+                oldSchedules[m] = old;
+                old?.Unassign(s);
+                testSchedule.Assign(s);
+                m.transform.SetPosition(Grid.CellToPosCBC(L(4, 1), Grid.SceneLayer.Move));
+                m.GetAmounts().Get(Db.Get().Amounts.Stamina).SetValue(20f);
+            }
+            bool[] ok = new bool[1];
+            yield return RunUntil(() => a.HasTag(GameTags.Asleep) && b.HasTag(GameTags.Asleep), 240f, ok, null, 3);
+            r.Check(ok[0], "both asleep in the room");
+            yield return RunFor(9f);
+            bool ea = a.GetComponent<Effects>().HasEffect(SocialEffects.SleptTogether), eb = b.GetComponent<Effects>().HasEffect(SocialEffects.SleptTogether);
+            r.Check(ea && eb, "both have Slept beside my partner", "A " + ea + " B " + eb);
+        }
+
+        private static void Wake(StringBuilder o)
+        {
+            foreach (KeyValuePair<MinionIdentity, Schedule> kv in oldSchedules)
+            {
+                Schedulable s = kv.Key.GetComponent<Schedulable>();
+                testSchedule?.Unassign(s);
+                kv.Value?.Assign(s);
+            }
+            oldSchedules.Clear();
+            if (testSchedule != null) ScheduleManager.Instance.DeleteSchedule(testSchedule);
+            testSchedule = null;
+        }
+
+        // ---- Views ----
+
+        private static IEnumerator Bio(int index, StringBuilder o, Report r)
+        {
+            MinionIdentity m = Dupes()[index];
+            Kit.Focus(m.gameObject);
+            Kit.Select(m.gameObject);
+            yield return Kit.Frames(5);
+            DetailsScreen.Instance.tabHeader.TryChangeTab("PERSONALITY");
+            yield return Kit.RealSeconds(1.5f);
+            MinionPersonalityPanel panel = DetailsScreen.Instance.GetComponentInChildren<MinionPersonalityPanel>(true);
+            List<string> texts = Kit.Texts(panel.gameObject);
+            int at = texts.FindIndex(t => t == Text_SectionTitle());
+            o.Append("  bio texts after the section: ").Append(at < 0 ? "section not found" : string.Join(" | ", texts.Skip(at).Take(8))).Append('\n');
+            r.Check(at >= 0, "Relationships section in the Bio tab");
+            foreach (UnityEngine.UI.ScrollRect sr in DetailsScreen.Instance.GetComponentsInChildren<UnityEngine.UI.ScrollRect>())
+            {
+                sr.verticalNormalizedPosition = 0f;
+            }
+            yield return Kit.Frames(5);
+        }
+
+        private static string Text_SectionTitle() => GravitasRelationships.Text.SectionTitle;
+
+        private static IEnumerator RoomsOverlay()
+        {
+            CameraController.Instance.SnapTo(new Vector3(labX + LabW / 2f, labY + LabH / 2f, CameraController.Instance.transform.position.z), 9f);
+            OverlayScreen.Instance.ToggleOverlay(OverlayModes.Rooms.ID);
+            yield return Kit.RealSeconds(1f);
+        }
+
+        private static IEnumerator Close()
+        {
+            foreach (InfoDialogScreen s in UnityEngine.Object.FindObjectsOfType<InfoDialogScreen>()) s.Deactivate();
+            if (OverlayScreen.Instance.mode != OverlayModes.None.ID) OverlayScreen.Instance.ToggleOverlay(OverlayModes.None.ID);
+            Kit.Deselect();
+            yield return Kit.Frames(5);
+        }
+    }
+}

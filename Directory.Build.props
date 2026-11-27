@@ -1,0 +1,18 @@
+<Project>
+  <!-- Shared settings for every C# project in this repository. -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Optimize>true</Optimize>
+    <!-- No PDB, deterministic output, source paths mapped to a neutral root: the DLL carries no path of the build machine. -->
+    <DebugType>none</DebugType>
+    <Deterministic>true</Deterministic>
+    <PathMap>$(MSBuildThisFileDirectory)=/_/</PathMap>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <!-- Game assemblies to compile against: -p:GameManaged=<path> or a GameManaged environment variable; default a local
+         reference copy (git-ignored) in a sibling Gravitas Toolkit checkout, else the default Steam library. -->
+    <GameManaged Condition="'$(GameManaged)' == '' and Exists('$(MSBuildThisFileDirectory)..\onimods\_refs\managed-764025')">$(MSBuildThisFileDirectory)..\onimods\_refs\managed-764025</GameManaged>
+    <GameManaged Condition="'$(GameManaged)' == ''">$(MSBuildProgramFiles32)\Steam\steamapps\common\OxygenNotIncluded\OxygenNotIncluded_Data\Managed</GameManaged>
+    <OniUserDir>$(USERPROFILE)\Documents\Klei\OxygenNotIncluded</OniUserDir>
+  </PropertyGroup>
+</Project>

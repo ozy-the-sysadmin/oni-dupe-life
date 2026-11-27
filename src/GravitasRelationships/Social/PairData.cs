@@ -1,0 +1,131 @@
+using System.Collections.Generic;
+using KSerialization;
+
+namespace GravitasRelationships.Social
+{
+    /// <summary>The tie a pair holds. Saved by number: append only.</summary>
+    public enum Tie
+    {
+        None = 0,
+        Friend = 1,
+        Partner = 2,
+        Rival = 3,
+    }
+
+    /// <summary>
+    /// What two Duplicants feel about each other. Symmetric: one record per pair, <see cref="A"/> &lt; <see cref="B"/>
+    /// (their <c>KPrefabID.InstanceID</c>s). Times are in cycles (GameClock.GetTimeInCycles).
+    /// </summary>
+    [SerializationConfig(MemberSerialization.OptIn)]
+    public sealed class PairData
+    {
+        [Serialize] public int A;
+        [Serialize] public int B;
+        /// <summary>Today's feeling from chats, within ±<see cref="Tuning.MoodCap"/>; fades.</summary>
+        [Serialize] public float Mood;
+        /// <summary>The lasting bond, ±<see cref="Tuning.BondMax"/>; what ties read.</summary>
+        [Serialize] public float Bond;
+        [Serialize] public int TieValue;
+        /// <summary>Last time both were on the same world (partners miss each other after a while apart).</summary>
+        [Serialize] public float LastSameWorld;
+        [Serialize] public List<MemoryData> Memories = new List<MemoryData>();
+
+        /// <summary>Fixed per pair, worked out from the two Duplicants (not saved).</summary>
+        public float Compatibility = float.NaN;
+
+        public Tie Tie
+        {
+            get => (Tie)TieValue;
+            set => TieValue = (int)value;
+        }
+
+        public bool Involves(int id) => A == id || B == id;
+
+        public int Other(int id) => A == id ? B : A;
+
+        public static long Key(int x, int y)
+        {
+            int a = x < y ? x : y;
+            int b = x < y ? y : x;
+            return ((long)a << 32) | (uint)b;
+        }
+
+        public float MemorySum(float now)
+        {
+            float sum = 0f;
+            for (int i = 0; i < Memories.Count; i++)
+            {
+                sum += Memories[i].Current(now);
+            }
+            return sum;
+        }
+    }
+
+    /// <summary>One remembered moment of a pair; its weight fades by <see cref="Tuning.MemoryFadePerCycle"/> a cycle.</summary>
+    [SerializationConfig(MemberSerialization.OptIn)]
+    public sealed class MemoryData
+    {
+        [Serialize] public int KindValue;
+        /// <summary>The Duplicant who did it (InstanceID), or 0 for a shared moment.</summary>
+        [Serialize] public int Actor;
+        [Serialize] public float Value;
+        [Serialize] public float Start;
+
+        public MomentKind Kind => (MomentKind)KindValue;
+
+        public float Current(float now)
+        {
+            float age = now - Start;
+            return age <= 0f ? Value : Value * UnityEngine.Mathf.Pow(1f - Tuning.MemoryFadePerCycle, age);
+        }
+    }
+
+    /// <summary>What a log line says. Saved by number: append only.</summary>
+    public enum LogKind
+    {
+        BecameFriends = 0,
+        BecamePartners = 1,
+        BecameRivals = 2,
+        Drifted = 3,
+        MadeUp = 4,
+        PartnersEnded = 5,
+        Grief = 6,
+        PrintDay = 7,
+        Moment = 8,
+    }
+
+    /// <summary>A line of the social log. Names are kept as text, so the line still reads after a death.</summary>
+    [SerializationConfig(MemberSerialization.OptIn)]
+    public sealed class LogEntry
+    {
+        [Serialize] public int Cycle;
+        [Serialize] public int KindValue;
+        [Serialize] public string NameA;
+        [Serialize] public string NameB;
+        /// <summary>For <see cref="LogKind.Moment"/>: the moment; the actor is <see cref="NameA"/>.</summary>
+        [Serialize] public int MomentValue;
+
+        public LogKind Kind => (LogKind)KindValue;
+
+        public string Describe()
+        {
+            switch (Kind)
+            {
+                case LogKind.BecameFriends: return string.Format(Text.EventBecameFriends, NameA, NameB);
+                case LogKind.BecamePartners: return string.Format(Text.EventBecamePartners, NameA, NameB);
+                case LogKind.BecameRivals: return string.Format(Text.EventBecameRivals, NameA, NameB);
+                case LogKind.Drifted: return string.Format(Text.EventDrifted, NameA, NameB);
+                case LogKind.MadeUp: return string.Format(Text.EventMadeUp, NameA, NameB);
+                case LogKind.PartnersEnded: return string.Format(Text.EventPartnersEnded, NameA, NameB);
+                case LogKind.Grief: return string.Format(Text.EventGrief, NameA, NameB);
+                case LogKind.PrintDay: return string.Format(Text.EventPrintDay, NameA);
+                case LogKind.Moment:
+                    MomentKind moment = (MomentKind)MomentValue;
+                    string what = Moments.Describe(moment, NameA, NameB);
+                    // Shared moments name nobody: say who.
+                    return what.Contains(NameA) ? what : string.Format(Text.EventMoment, NameA, NameB, what);
+                default: return Kind.ToString();
+            }
+        }
+    }
+}
