@@ -34,7 +34,16 @@ namespace GravitasRelationships.Ui
         {
             try
             {
-                sections.Remove(null);
+                // Panels of a colony that was left are destroyed (Unity null): forget them.
+                List<MinionPersonalityPanel> gone = null;
+                foreach (MinionPersonalityPanel panel in sections.Keys)
+                {
+                    if (panel == null)
+                    {
+                        (gone ??= new List<MinionPersonalityPanel>()).Add(panel);
+                    }
+                }
+                gone?.ForEach(p => sections.Remove(p));
                 sections[__instance] = __instance.CreateCollapsableSection(Text.SectionTitle);
             }
             catch (Exception e)

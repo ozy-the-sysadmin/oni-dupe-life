@@ -38,10 +38,14 @@ namespace GravitasRelationships.Social
         /// because the effect is already on.</summary>
         private readonly Dictionary<int, int> printDayLogged = new Dictionary<int, int>();
 
+        /// <summary>Presence checks run so far (tests).</summary>
+        public int PresenceTicks;
+
         public void Sim4000ms(float dt)
         {
             try
             {
+                PresenceTicks++;
                 Gather();
                 foreach (List<Present> room in byRoom.Values)
                 {

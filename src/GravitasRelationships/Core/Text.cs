@@ -14,7 +14,7 @@ namespace GravitasRelationships
         public static LocString TieRival = "Rival";
 
         // ---- Bio tab section ----
-        public static LocString SectionTitle = "Relationships";
+        public static LocString SectionTitle = "RELATIONSHIPS";
         public static LocString RowTie = "{0}: {1}";
         public static LocString RowNoTies = "No close ties yet";
         public static LocString RowNoTiesTooltip = "Ties form from chats, shared meals and breaks, and from what happens in the colony.";
@@ -86,7 +86,7 @@ namespace GravitasRelationships
         public static LocString RoomName = "Shared Quarters";
         public static LocString RoomDescription = "A bedroom for two.";
         public static LocString RoomTooltip = "A bedroom with exactly two Comfy Beds. Partners who sleep here get an extra bonus.";
-        public static LocString RoomEffect = "Morale bonus as in a Luxury Barracks; partners asleep here: Slept beside my partner";
+        public static LocString RoomEffect = "- Morale bonus, more for partners";
         public static LocString CriterionTwoBedsName = "Two Comfy Beds";
         public static LocString CriterionTwoBedsDescription = "Requires exactly two Comfy Beds.";
 

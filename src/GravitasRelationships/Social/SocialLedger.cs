@@ -88,6 +88,7 @@ namespace GravitasRelationships.Social
 
         public static float Now => GameClock.Instance != null ? GameClock.Instance.GetTimeInCycles() : 0f;
 
+        /// <summary>The game's cycle index (0 on the first cycle; the screen shows it plus one).</summary>
         public static int Cycle => GameClock.Instance != null ? GameClock.Instance.GetCycle() : 0;
 
         // ---- Events from the game ----

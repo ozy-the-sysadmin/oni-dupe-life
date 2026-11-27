@@ -1,15 +1,18 @@
-// In-game lab for Gravitas Relationships, run with the Gravitas Toolkit harness:
+﻿// In-game lab for Gravitas Relationships, run with the Gravitas Toolkit harness:
 //   probe.ps1 start -Background -ExtraMods ..\..\oni-relationships\src\GravitasRelationships\GravitasRelationships.csproj
 //   probe.ps1 test <path>\RelationshipsLab.cs ToolkitTests.RelationshipsLab.Run "check;natural:120" -Background
 // Steps (';'-separated):
 //   check          ledger, effects, Shared Quarters registered
 //   natural:<s>    run the game <s> game seconds untouched and report what the real hooks recorded
 //   find; carve    a 14x7 sealed room near the colony (origin kept in the state folder)
-//   room           two Comfy Beds and two flower pots in it; checks the room is Shared Quarters
+//   room           two Comfy Beds and two crown mouldings in it; checks the room is Shared Quarters
+//   decor          only the mouldings (a room built by an older version of this step)
 //   stage          the first three Duplicants (by name): A+B partners, B+C friends, A+C rivals, C's print day today
 //   sleep          A and B on an all-sleep schedule in the room's beds until both sleep; checks "Slept beside my partner"
 //   wake           their schedules back
 //   bio:<i>        select Duplicant i (by name), open the Bio tab, scroll to the Relationships section
+//   status:<i>     select Duplicant i, open the Status tab (effects), scroll down
+//   tips           the tooltips of the shown Relationships rows (hover cards need a real mouse)
 //   log            open the social log
 //   rooms          room overlay over the lab
 //   close          close dialogs, deselect, overlay off
@@ -58,14 +61,31 @@ namespace ToolkitTests
                         case "find": e = FindLab(o, r); break;
                         case "carve": e = CarveLab(o, r); break;
                         case "room": e = Room(o, r); break;
+                        case "decor":
+                            Build("CrownMoulding", L(3, 5), o, "3,5");
+                            Build("CrownMoulding", L(9, 5), o, "9,5");
+                            e = RoomCheck(o, r);
+                            break;
                         case "stage": Stage(o, r); e = RunFor(2f); break;
                         case "sleep": e = Sleep(o, r); break;
                         case "wake": Wake(o); break;
                         case "bio": e = Bio(int.Parse(p[1]), o, r); break;
+                        case "status": e = StatusTab(int.Parse(p[1]), o); break;
+                        case "tips":
+                            foreach (DetailLabel label in DetailsScreen.Instance.GetComponentsInChildren<DetailLabel>())
+                                if (label.gameObject.name.StartsWith("rel"))
+                                    o.Append("  [").Append(label.label.text).Append("]").AppendLine().Append(label.toolTip.multiStringCount > 0 ? label.toolTip.GetMultiString(0) : "").AppendLine().AppendLine();
+                            break;
                         case "log": GravitasRelationships.Ui.SocialLogDialog.Open(); e = Kit.Frames(10); break;
                         case "rooms": e = RoomsOverlay(); break;
                         case "close": e = Close(); break;
                         case "run": e = RunFor(F(p[1])); break;
+                        case "watch": e = Watch(F(p[1]), o); break;
+                        case "save":
+                            Kit.Pause();
+                            o.Append("  saved ").Append(SaveLoader.Instance.Save(Kit.SaveDir + p[1] + ".sav", false, false)).AppendLine();
+                            break;
+                        case "report": Report(o); break;
                         default: r.Check(false, "known step " + p[0]); break;
                     }
                 }
@@ -117,7 +137,7 @@ namespace ToolkitTests
             if (l == null) return;
             Dictionary<int, MinionIdentity> live = SocialLedger.LiveById();
             Func<int, string> name = id => live.TryGetValue(id, out MinionIdentity m) ? m.GetProperName() : "#" + id;
-            o.Append("  pairs ").Append(l.Pairs.Count).Append(", log ").Append(l.Log.Count).Append('\n');
+            o.Append("  pairs ").Append(l.Pairs.Count).Append(", log ").Append(l.Log.Count).Append(", presence ticks ").Append(l.PresenceTicks).AppendLine();
             float now = SocialLedger.Now;
             foreach (PairData p in l.Pairs)
             {
@@ -140,6 +160,27 @@ namespace ToolkitTests
             float moodAfter = l.Pairs.Sum(p => Mathf.Abs(p.Mood));
             o.Append("  pairs ").Append(pairsBefore).Append(" -> ").Append(l.Pairs.Count).Append(", |mood| sum ").Append(K(moodBefore)).Append(" -> ").Append(K(moodAfter)).Append('\n');
             r.Check(l.Pairs.Count > 0, "the colony's own chats, meals or breaks created pairs");
+            Report(o);
+        }
+
+        /// <summary>Every 30 game seconds: each Duplicant's schedule block, chore, cavity and whether it sleeps.</summary>
+        private static IEnumerator Watch(float seconds, StringBuilder o)
+        {
+            for (float t = 0f; t < seconds; t += 30f)
+            {
+                yield return RunFor(30f, 3);
+                o.Append("  t=").Append(K(GameClock.Instance.GetTime())).Append(':');
+                foreach (MinionIdentity m in Dupes())
+                {
+                    Schedule sch = ScheduleManager.Instance.GetSchedule(m.GetComponent<Schedulable>());
+                    Chore chore = m.GetComponent<ChoreDriver>().GetCurrentChore();
+                    CavityInfo cav = Game.Instance.roomProber.GetCavityForCell(Grid.PosToCell(m));
+                    o.Append(' ').Append(m.GetProperName()).Append('[').Append(sch?.GetCurrentScheduleBlock()?.GroupId)
+                        .Append(' ').Append(chore?.choreType?.Id).Append(" cav=").Append(cav == null ? "none" : cav.handle.index + "/" + cav.NumCells)
+                        .Append(m.HasTag(GameTags.Asleep) ? " zz" : "").Append(']');
+                }
+                o.AppendLine();
+            }
             Report(o);
         }
 
@@ -209,11 +250,25 @@ namespace ToolkitTests
             if (!r.Check(labWorld >= 0, "lab found")) yield break;
             objs["BED1"] = Build("LuxuryBed", L(2, 1), o, "2,1");
             objs["BED2"] = Build("LuxuryBed", L(6, 1), o, "6,1");
-            objs["POT1"] = Build("FlowerVase", L(9, 1), o, "9,1");
-            objs["POT2"] = Build("FlowerVase", L(11, 1), o, "11,1");
+            // Decor items that count while empty (an empty flower pot does not).
+            objs["DECOR1"] = Build("CrownMoulding", L(3, 5), o, "3,5");
+            objs["DECOR2"] = Build("CrownMoulding", L(9, 5), o, "9,5");
+            yield return RoomCheck(o, r);
+        }
+
+        private static IEnumerator RoomCheck(StringBuilder o, Report r)
+        {
             yield return RunFor(2f);
-            Room room = Game.Instance.roomProber.GetRoomOfGameObject(objs["BED1"]);
+            Room room = Game.Instance.roomProber.GetCavityForCell(L(4, 2))?.room;
             o.Append("  room ").Append(room == null ? "none" : room.roomType.Id + " cells=" + room.cavity.NumCells).Append('\n');
+            if (room != null && room.roomType != SharedQuarters.Type)
+            {
+                foreach (RoomConstraints.Constraint c in new[] { SharedQuarters.Type.primary_constraint }.Concat(SharedQuarters.Type.additional_constraints))
+                {
+                    o.Append("   ").Append(c.name).Append(": ").Append(c.isSatisfied(room)).Append('\n');
+                }
+                o.Append("   buildings: ").Append(string.Join(", ", room.buildings.Select(b => b.PrefabTag.Name))).Append('\n');
+            }
             r.Check(room != null && room.roomType == SharedQuarters.Type, "the room is Shared Quarters");
         }
 
@@ -259,8 +314,9 @@ namespace ToolkitTests
             if (!r.Check(objs.ContainsKey("BED1"), "beds built (room step)")) yield break;
             objs["BED1"].GetComponent<Assignable>().Assign(a);
             objs["BED2"].GetComponent<Assignable>().Assign(b);
-            List<ScheduleGroup> groups = Enumerable.Repeat(Db.Get().ScheduleGroups.Sleep, 24).ToList();
-            testSchedule = ScheduleManager.Instance.AddSchedule(groups, "RelationshipsLab");
+            // The default groups (their segments make the 24 blocks), then every block to Sleep.
+            testSchedule = ScheduleManager.Instance.AddSchedule(Db.Get().ScheduleGroups.allGroups, "RelationshipsLab");
+            for (int i = 0; i < testSchedule.GetBlocks().Count; i++) testSchedule.SetBlockGroup(i, Db.Get().ScheduleGroups.Sleep);
             foreach (MinionIdentity m in new[] { a, b })
             {
                 Schedulable s = m.GetComponent<Schedulable>();
@@ -314,6 +370,21 @@ namespace ToolkitTests
             yield return Kit.Frames(5);
         }
 
+        private static IEnumerator StatusTab(int index, StringBuilder o)
+        {
+            MinionIdentity m = Dupes()[index];
+            Kit.Select(m.gameObject);
+            yield return Kit.Frames(5);
+            DetailsScreen.Instance.tabHeader.TryChangeTab("SIMPLEINFO");
+            yield return Kit.RealSeconds(1.5f);
+            o.Append("  effects: ").Append(string.Join(", ", m.GetComponent<Effects>().GetTimeLimitedEffects().Select(x => x.effect.Name))).Append('\n');
+            foreach (UnityEngine.UI.ScrollRect sr in DetailsScreen.Instance.GetComponentsInChildren<UnityEngine.UI.ScrollRect>())
+            {
+                sr.verticalNormalizedPosition = 0f;
+            }
+            yield return Kit.Frames(5);
+        }
+
         private static string Text_SectionTitle() => GravitasRelationships.Text.SectionTitle;
 
         private static IEnumerator RoomsOverlay()
@@ -321,6 +392,7 @@ namespace ToolkitTests
             CameraController.Instance.SnapTo(new Vector3(labX + LabW / 2f, labY + LabH / 2f, CameraController.Instance.transform.position.z), 9f);
             OverlayScreen.Instance.ToggleOverlay(OverlayModes.Rooms.ID);
             yield return Kit.RealSeconds(1f);
+            yield return Kit.HoverAt(Grid.CellToPosCCC(L(8, 3), Grid.SceneLayer.Move));
         }
 
         private static IEnumerator Close()

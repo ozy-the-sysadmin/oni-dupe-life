@@ -56,7 +56,7 @@ namespace GravitasRelationships.Ui
                 IReadOnlyList<LogEntry> log = ledger.Log;
                 for (int i = log.Count - 1, shown = 0; i >= 0 && shown < MaxEvents; i--, shown++)
                 {
-                    dialog.AddLineItem(string.Format(Text.LogEntry, log[i].Cycle, log[i].Describe()), null);
+                    dialog.AddLineItem(string.Format(Text.LogEntry, log[i].Cycle + 1, log[i].Describe()), null);
                 }
                 if (log.Count == 0)
                 {
@@ -73,7 +73,7 @@ namespace GravitasRelationships.Ui
                 coming.Sort((x, y) => x.Key.CompareTo(y.Key));
                 for (int i = 0; i < coming.Count && i < MaxPrintDays; i++)
                 {
-                    dialog.AddLineItem(string.Format(Text.LogPrintDayLine, coming[i].Value.GetProperName(), coming[i].Key), null);
+                    dialog.AddLineItem(string.Format(Text.LogPrintDayLine, coming[i].Value.GetProperName(), coming[i].Key + 1), null);
                 }
                 dialog.AddDefaultOK(true);
             }
