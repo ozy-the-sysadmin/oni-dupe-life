@@ -1,6 +1,6 @@
 using Klei.AI;
 
-namespace GravitasRelationships.Social
+namespace DupeLife.Social
 {
     /// <summary>The mod's morale effects, registered in the game's effect table at start-up. Unknown effect ids are skipped
     /// when a save loads without the mod.</summary>

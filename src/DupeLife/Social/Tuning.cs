@@ -1,4 +1,4 @@
-namespace GravitasRelationships.Social
+namespace DupeLife.Social
 {
     /// <summary>
     /// Every number of the relationship model in one place. Model and its simulation: the design file

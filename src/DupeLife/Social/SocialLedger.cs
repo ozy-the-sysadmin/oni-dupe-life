@@ -1,11 +1,11 @@
 using System;
 using System.Collections.Generic;
-using GravitasRelationships.Core;
+using DupeLife.Core;
 using Klei.AI;
 using KSerialization;
 using UnityEngine;
 
-namespace GravitasRelationships.Social
+namespace DupeLife.Social
 {
     /// <summary>
     /// The colony's relationships: one record per pair of Duplicants that ever interacted, and the social log. Lives on

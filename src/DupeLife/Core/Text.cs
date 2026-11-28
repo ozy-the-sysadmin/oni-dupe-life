@@ -1,6 +1,6 @@
 using System.Reflection;
 
-namespace GravitasRelationships
+namespace DupeLife
 {
     /// <summary>
     /// Every player-facing text. Static LocString fields (never const or readonly) so translations can replace them;
@@ -90,7 +90,7 @@ namespace GravitasRelationships
         public static LocString CriterionTwoBedsName = "Two Comfy Beds";
         public static LocString CriterionTwoBedsDescription = "Requires exactly two Comfy Beds.";
 
-        private const string Root = "GRAVITASRELATIONSHIPS.";
+        private const string Root = "DUPELIFE.";
 
         /// <summary>Gives every field a key in the game's string table, so the game's translation lookup can replace it.</summary>
         public static void Register()

@@ -1,9 +1,9 @@
 using System;
 using Database;
-using GravitasRelationships.Core;
+using DupeLife.Core;
 using HarmonyLib;
 
-namespace GravitasRelationships.Rooms
+namespace DupeLife.Rooms
 {
     /// <summary>
     /// Shared Quarters: a Private Bedroom's requirements, but exactly two Comfy Beds. Its own bonus is the Luxury

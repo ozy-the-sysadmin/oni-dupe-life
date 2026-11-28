@@ -1,4 +1,4 @@
-namespace GravitasRelationships.Social
+namespace DupeLife.Social
 {
     /// <summary>The things that happen between two Duplicants and leave a memory. Saved by number: append only.</summary>
     public enum MomentKind

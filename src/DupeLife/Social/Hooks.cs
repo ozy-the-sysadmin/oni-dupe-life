@@ -1,11 +1,11 @@
 using System;
 using System.Collections.Generic;
-using GravitasRelationships.Core;
+using DupeLife.Core;
 using HarmonyLib;
 using Klei.AI;
 using UnityEngine;
 
-namespace GravitasRelationships.Social
+namespace DupeLife.Social
 {
     /// <summary>
     /// Where the game tells us what happens between Duplicants. Postfixes only; each body returns early without a

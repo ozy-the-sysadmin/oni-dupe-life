@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace GravitasRelationships.Social
+namespace DupeLife.Social
 {
     /// <summary>
     /// How well two Duplicants are matched, from -1 to 1, fixed per pair: shared interests raise it, and a stable

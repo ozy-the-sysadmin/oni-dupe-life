@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <AssemblyName>GravitasRelationships</AssemblyName>
-    <RootNamespace>GravitasRelationships</RootNamespace>
+    <AssemblyName>DupeLife</AssemblyName>
+    <RootNamespace>DupeLife</RootNamespace>
     <Nullable>disable</Nullable>
   </PropertyGroup>
 
@@ -43,11 +43,11 @@
     <None Include="..\..\LICENSE" Link="LICENSE" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
-  <!-- Opt-in: -p:Deploy=true copies the mod into mods\Dev\GravitasRelationships of OniUserDir. -->
+  <!-- Opt-in: -p:Deploy=true copies the mod into mods\Dev\DupeLife of OniUserDir. -->
   <Target Name="DeployToDevFolder" AfterTargets="Build" Condition="'$(Deploy)' == 'true'">
     <ItemGroup>
-      <DeployFiles Include="$(OutDir)GravitasRelationships.dll;$(OutDir)mod.yaml;$(OutDir)mod_info.yaml;$(OutDir)LICENSE" />
+      <DeployFiles Include="$(OutDir)DupeLife.dll;$(OutDir)mod.yaml;$(OutDir)mod_info.yaml;$(OutDir)LICENSE" />
     </ItemGroup>
-    <Copy SourceFiles="@(DeployFiles)" DestinationFolder="$(OniUserDir)\mods\Dev\GravitasRelationships" />
+    <Copy SourceFiles="@(DeployFiles)" DestinationFolder="$(OniUserDir)\mods\Dev\DupeLife" />
   </Target>
 </Project>

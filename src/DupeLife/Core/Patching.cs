@@ -2,7 +2,7 @@ using System;
 using System.Reflection;
 using HarmonyLib;
 
-namespace GravitasRelationships.Core
+namespace DupeLife.Core
 {
     /// <summary>Applies one patch at a time, so a target missing on a game build disables only what depends on it.</summary>
     internal static class Patching

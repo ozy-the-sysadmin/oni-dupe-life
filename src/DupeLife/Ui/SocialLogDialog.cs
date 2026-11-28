@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
-using GravitasRelationships.Core;
-using GravitasRelationships.Social;
+using DupeLife.Core;
+using DupeLife.Social;
 using UnityEngine;
 
-namespace GravitasRelationships.Ui
+namespace DupeLife.Ui
 {
     /// <summary>
     /// First version of the colony's social window, on the game's own info dialog: the ties, the latest events and the

@@ -1,12 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
-using GravitasRelationships.Core;
-using GravitasRelationships.Social;
+using DupeLife.Core;
+using DupeLife.Social;
 using HarmonyLib;
 using UnityEngine;
 
-namespace GravitasRelationships.Ui
+namespace DupeLife.Ui
 {
     /// <summary>
     /// A "Relationships" section in the Duplicant's Bio tab: ties first (partner, friends, rivals), then the closest

@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using KSerialization;
 
-namespace GravitasRelationships.Social
+namespace DupeLife.Social
 {
     /// <summary>The tie a pair holds. Saved by number: append only.</summary>
     public enum Tie

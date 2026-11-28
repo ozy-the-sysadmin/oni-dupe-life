@@ -1,9 +1,9 @@
-# Gravitas Relationships
+# Dupe Life
 
 An Oxygen Not Included mod (U60, base game and Spaced Out). Duplicants form friendships, partnerships and rivalries
 from what already happens in the colony, and those ties change their morale and where they like to be. Not released.
 
-staticID `GravitasRelationships`, assembly and namespace `GravitasRelationships`, log prefix `[GravitasRelationships]`.
+staticID `DupeLife`, assembly and namespace `DupeLife`, log prefix `[DupeLife]`.
 
 ## How it works
 
@@ -23,24 +23,24 @@ staticID `GravitasRelationships`, assembly and namespace `GravitasRelationships`
 - The Duplicant's Bio tab has a Relationships section; its "Social log" line opens the colony's ties, recent events and
   coming print days. Nothing pops up during play.
 
-Every number is in `src/GravitasRelationships/Social/Tuning.cs` and `Social/Moments.cs`.
+Every number is in `src/DupeLife/Social/Tuning.cs` and `Social/Moments.cs`.
 
 ## Build
 
 ```powershell
-dotnet build src/GravitasRelationships/GravitasRelationships.csproj -c Release   # 0 warnings, 0 errors
+dotnet build src/DupeLife/DupeLife.csproj -c Release   # 0 warnings, 0 errors
 ```
 
 Game assemblies: `-p:GameManaged=<game>\OxygenNotIncluded_Data\Managed`, a `GameManaged` environment variable, or a
 local reference copy in a sibling Gravitas Toolkit checkout (`..\onimods\_refs\managed-764025`). `-p:Deploy=true` copies
-the mod into `mods\Dev\GravitasRelationships` of the game's user folder (`OniUserDir`).
+the mod into `mods\Dev\DupeLife` of the game's user folder (`OniUserDir`).
 
 ## Test
 
 With the Gravitas Toolkit harness (in its `tools` folder):
 
 ```powershell
-.\probe.ps1 start -Background -ExtraMods <this repo>\src\GravitasRelationships\GravitasRelationships.csproj
+.\probe.ps1 start -Background -ExtraMods <this repo>\src\DupeLife\DupeLife.csproj
 .\probe.ps1 test <this repo>\tests\RelationshipsLab.cs ToolkitTests.RelationshipsLab.Run "check;natural:120" -Background
 .\probe.ps1 stop -Background
 ```

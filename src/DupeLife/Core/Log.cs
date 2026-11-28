@@ -1,12 +1,12 @@
 using System;
 using System.Collections.Generic;
 
-namespace GravitasRelationships.Core
+namespace DupeLife.Core
 {
     /// <summary>Logging. Never Debug.LogError: the game treats an error log as a crash.</summary>
     internal static class Log
     {
-        private const string Prefix = "[GravitasRelationships] ";
+        private const string Prefix = "[DupeLife] ";
         private static readonly HashSet<string> reportedOnce = new HashSet<string>();
 
         public static void Info(string message) => Debug.Log(Prefix + message);

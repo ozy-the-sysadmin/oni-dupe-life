@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using Klei.AI;
 using UnityEngine;
 
-namespace GravitasRelationships.Social
+namespace DupeLife.Social
 {
     /// <summary>
     /// Every 4 s: who is with whom. Duplicants in the same room (cavity) and doing the same off-duty thing share a

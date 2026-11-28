@@ -1,22 +1,22 @@
 using System;
-using GravitasRelationships.Core;
-using GravitasRelationships.Rooms;
-using GravitasRelationships.Social;
-using GravitasRelationships.Ui;
+using DupeLife.Core;
+using DupeLife.Rooms;
+using DupeLife.Social;
+using DupeLife.Ui;
 using HarmonyLib;
 using KMod;
 
-namespace GravitasRelationships
+namespace DupeLife
 {
     /// <summary>Mod entry point. Patches are applied one by one: a target missing on a game build turns off only its part.</summary>
-    public sealed class GravitasRelationshipsMod : UserMod2
+    public sealed class DupeLifeMod : UserMod2
     {
         public override void OnLoad(Harmony harmony)
         {
             try
             {
                 Text.Register();
-                Patching.Apply(harmony, AccessTools.Method(typeof(Db), nameof(Db.Initialize)), "Db.Initialize", typeof(GravitasRelationshipsMod),
+                Patching.Apply(harmony, AccessTools.Method(typeof(Db), nameof(Db.Initialize)), "Db.Initialize", typeof(DupeLifeMod),
                     postfix: nameof(Db_Initialize_Postfix));
                 SharedQuarters.Install(harmony);
                 Hooks.Install(harmony);

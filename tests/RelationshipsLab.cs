@@ -1,5 +1,5 @@
-﻿// In-game lab for Gravitas Relationships, run with the Gravitas Toolkit harness:
-//   probe.ps1 start -Background -ExtraMods ..\..\oni-relationships\src\GravitasRelationships\GravitasRelationships.csproj
+﻿// In-game lab for Dupe Life, run with the Gravitas Toolkit harness:
+//   probe.ps1 start -Background -ExtraMods ..\..\oni-dupe-life\src\DupeLife\DupeLife.csproj
 //   probe.ps1 test <path>\RelationshipsLab.cs ToolkitTests.RelationshipsLab.Run "check;natural:120" -Background
 // Steps (';'-separated):
 //   check          ledger, effects, Shared Quarters registered
@@ -23,8 +23,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
-using GravitasRelationships.Rooms;
-using GravitasRelationships.Social;
+using DupeLife.Rooms;
+using DupeLife.Social;
 using Klei.AI;
 using UnityEngine;
 using static ToolkitTests.TestLab;
@@ -76,7 +76,7 @@ namespace ToolkitTests
                                 if (label.gameObject.name.StartsWith("rel"))
                                     o.Append("  [").Append(label.label.text).Append("]").AppendLine().Append(label.toolTip.multiStringCount > 0 ? label.toolTip.GetMultiString(0) : "").AppendLine().AppendLine();
                             break;
-                        case "log": GravitasRelationships.Ui.SocialLogDialog.Open(); e = Kit.Frames(10); break;
+                        case "log": DupeLife.Ui.SocialLogDialog.Open(); e = Kit.Frames(10); break;
                         case "rooms": e = RoomsOverlay(); break;
                         case "close": e = Close(); break;
                         case "run": e = RunFor(F(p[1])); break;
@@ -385,7 +385,7 @@ namespace ToolkitTests
             yield return Kit.Frames(5);
         }
 
-        private static string Text_SectionTitle() => GravitasRelationships.Text.SectionTitle;
+        private static string Text_SectionTitle() => DupeLife.Text.SectionTitle;
 
         private static IEnumerator RoomsOverlay()
         {
