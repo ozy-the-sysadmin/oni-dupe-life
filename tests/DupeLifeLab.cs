@@ -123,7 +123,7 @@ namespace OniTests
         private static void Check(StringBuilder o, Report r)
         {
             r.Check(SocialLedger.Instance != null, "ledger on the colony");
-            foreach (string id in new[] { SocialEffects.Company, SocialEffects.PartnerCompany, SocialEffects.Friction, SocialEffects.SleptTogether,
+            foreach (string id in new[] { SocialEffects.Company, SocialEffects.PartnerCompany, SocialEffects.Friction, SocialEffects.SleptBeside,
                 SocialEffects.Missing, SocialEffects.Grieving, SocialEffects.Bereaved, SocialEffects.PrintDay })
             {
                 r.Check(Db.Get().effects.TryGet(id) != null, "effect " + id);
@@ -346,7 +346,7 @@ namespace OniTests
             yield return RunUntil(() => a.HasTag(GameTags.Asleep) && b.HasTag(GameTags.Asleep), 240f, ok, null, 3);
             r.Check(ok[0], "both asleep in the room");
             yield return RunFor(9f);
-            bool ea = a.GetComponent<Effects>().HasEffect(SocialEffects.SleptTogether), eb = b.GetComponent<Effects>().HasEffect(SocialEffects.SleptTogether);
+            bool ea = a.GetComponent<Effects>().HasEffect(SocialEffects.SleptBeside), eb = b.GetComponent<Effects>().HasEffect(SocialEffects.SleptBeside);
             r.Check(ea && eb, "both have Slept beside my partner", "A " + ea + " B " + eb);
         }
 

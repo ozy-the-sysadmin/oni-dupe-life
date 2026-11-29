@@ -9,7 +9,7 @@ namespace DupeLife.Social
         public const string Company = "DupeLife_Company";
         public const string PartnerCompany = "DupeLife_PartnerCompany";
         public const string Friction = "DupeLife_Friction";
-        public const string SleptTogether = "DupeLife_SleptTogether";
+        public const string SleptBeside = "DupeLife_SleptBeside";
         public const string Missing = "DupeLife_Missing";
         public const string Grieving = "DupeLife_Grieving";
         public const string Bereaved = "DupeLife_Bereaved";
@@ -21,8 +21,8 @@ namespace DupeLife.Social
             Make(Company, Text.EffectCompanyName, Text.EffectCompanyTooltip, presence, Tuning.CompanyMorale, false, Company, 0);
             Make(PartnerCompany, Text.EffectPartnerCompanyName, Text.EffectPartnerCompanyTooltip, presence, Tuning.PartnerCompanyMorale, false, Company, 1);
             Make(Friction, Text.EffectFrictionName, Text.EffectFrictionTooltip, presence, Tuning.FrictionMorale, true);
-            Make(SleptTogether, Text.EffectSleptTogetherName, Text.EffectSleptTogetherTooltip, Tuning.SleptTogetherCycles * Tuning.Cycle,
-                Tuning.SleptTogetherMorale, false);
+            Make(SleptBeside, Text.EffectSleptBesideName, Text.EffectSleptBesideTooltip, Tuning.SleptBesideCycles * Tuning.Cycle,
+                Tuning.SleptBesideMorale, false);
             Make(Missing, Text.EffectMissingName, Text.EffectMissingTooltip, presence, Tuning.MissingMorale, true);
             Make(Grieving, Text.EffectGriefName, Text.EffectGriefTooltip, Tuning.GriefCycles * Tuning.Cycle, Tuning.GriefMorale, true, Grieving, 0);
             Make(Bereaved, Text.EffectBereavedName, Text.EffectBereavedTooltip, Tuning.GriefCycles * Tuning.Cycle, Tuning.BereavedMorale, true, Grieving, 1);

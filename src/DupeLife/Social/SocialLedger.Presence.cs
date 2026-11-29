@@ -161,7 +161,7 @@ namespace DupeLife.Social
                     }
                     if (tie == Tie.Partner && x.Activity == Activity.Asleep && y.Activity == Activity.Asleep)
                     {
-                        SocialEffects.Add(x.Minion, SocialEffects.SleptTogether);
+                        SocialEffects.Add(x.Minion, SocialEffects.SleptBeside);
                     }
                     if (j < i)
                     {

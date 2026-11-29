@@ -89,8 +89,8 @@ namespace DupeLife
         public static LocString EffectPartnerCompanyTooltip = "Their partner is here.";
         public static LocString EffectFrictionName = "Friction";
         public static LocString EffectFrictionTooltip = "A rival is here.";
-        public static LocString EffectSleptTogetherName = "Slept beside my partner";
-        public static LocString EffectSleptTogetherTooltip = "Slept in the same room as their partner.";
+        public static LocString EffectSleptBesideName = "Slept beside my partner";
+        public static LocString EffectSleptBesideTooltip = "Slept in the same room as their partner.";
         public static LocString EffectMissingName = "Missing my partner";
         public static LocString EffectMissingTooltip = "Their partner has been on another world for a long time.";
         public static LocString EffectGriefName = "Grieving";

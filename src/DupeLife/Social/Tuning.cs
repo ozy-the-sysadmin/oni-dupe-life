@@ -49,8 +49,8 @@ namespace DupeLife.Social
         public const float PartnerCompanyMorale = 2f;
         public const float FrictionMorale = -1f;
         /// <summary>Partners asleep in the same room: a meaningful bonus for the next cycle.</summary>
-        public const float SleptTogetherMorale = 3f;
-        public const float SleptTogetherCycles = 1f;
+        public const float SleptBesideMorale = 3f;
+        public const float SleptBesideCycles = 1f;
         /// <summary>Partners on different worlds for longer than this start missing each other.</summary>
         public const float MissingAfterCycles = 3f;
         public const float MissingMorale = -2f;
