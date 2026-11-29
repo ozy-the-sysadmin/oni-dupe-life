@@ -35,6 +35,10 @@ namespace DupeLife.Social
         private readonly List<Present> present = new List<Present>();
         private readonly Dictionary<int, Present> presentById = new Dictionary<int, Present>();
 
+        /// <summary>Every record and room list made so far, reused at each check so the check allocates nothing.</summary>
+        private readonly List<Present> presentPool = new List<Present>();
+        private readonly Stack<List<Present>> spareRooms = new Stack<List<Present>>();
+
         /// <summary>Duplicants whose print day of this cycle is logged (InstanceID to cycle); not saved: a reload re-logs nothing
         /// because the effect is already on.</summary>
         private readonly Dictionary<int, int> printDayLogged = new Dictionary<int, int>();
@@ -65,9 +69,19 @@ namespace DupeLife.Social
 
         private void Gather()
         {
+            // Rooms that no longer exist would keep growing the dictionary: now and then their lists go back to the spares.
+            bool prune = byRoom.Count > 4 * present.Count + 16;
             foreach (List<Present> list in byRoom.Values)
             {
                 list.Clear();
+                if (prune)
+                {
+                    spareRooms.Push(list);
+                }
+            }
+            if (prune)
+            {
+                byRoom.Clear();
             }
             present.Clear();
             presentById.Clear();
@@ -86,7 +100,16 @@ namespace DupeLife.Social
                 {
                     continue;
                 }
-                Present p = new Present { Minion = m, Id = id, World = m.GetMyWorldId(), Activity = ActivityOf(m, eat, recreation) };
+                if (present.Count == presentPool.Count)
+                {
+                    presentPool.Add(new Present());
+                }
+                Present p = presentPool[present.Count];
+                p.Minion = m;
+                p.Id = id;
+                p.World = m.GetMyWorldId();
+                p.Activity = ActivityOf(m, eat, recreation);
+                p.Flying = false;
                 WorldContainer world = ClusterManager.Instance != null ? ClusterManager.Instance.GetWorld(p.World) : null;
                 if (world != null && world.IsModuleInterior && world.TryGetComponent(out Clustercraft craft))
                 {
@@ -104,16 +127,11 @@ namespace DupeLife.Social
                 {
                     if (!byRoom.TryGetValue(cavity, out List<Present> list))
                     {
-                        list = new List<Present>();
+                        list = spareRooms.Count > 0 ? spareRooms.Pop() : new List<Present>();
                         byRoom[cavity] = list;
                     }
                     list.Add(p);
                 }
-            }
-            // Rooms that no longer exist would keep growing the dictionary.
-            if (byRoom.Count > 4 * present.Count + 16)
-            {
-                byRoom.Clear();
             }
         }
 
