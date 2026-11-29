@@ -31,7 +31,7 @@ namespace DupeLife
                     SharedBed.Install(harmony);
                 }
                 LifeHooks.InstallPrefab(harmony);
-                if (options.Social || options.SocialNeed)
+                if (options.Social || options.SocialNeed || options.Fulfilment)
                 {
                     Patching.Apply(harmony, AccessTools.Method(typeof(Db), nameof(Db.Initialize)), "Db.Initialize", typeof(DupeLifeMod),
                         postfix: nameof(Db_Initialize_Postfix));
@@ -39,6 +39,10 @@ namespace DupeLife
                 if (LifeRecord.Running)
                 {
                     LifeHooks.Install(harmony);
+                }
+                if (options.Fulfilment)
+                {
+                    LifeTraits.Install(harmony);
                 }
                 if (options.Social)
                 {
@@ -83,6 +87,10 @@ namespace DupeLife
                 if (options.SocialNeed)
                 {
                     SocialEffects.RegisterSocialNeed();
+                }
+                if (options.Fulfilment)
+                {
+                    LifeTraits.Register();
                 }
             }
             catch (Exception e)

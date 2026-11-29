@@ -159,12 +159,15 @@ namespace OniTests
         {
             r.Check(!Options.Instance.Social && !Options.Instance.SharedBed, "Social and SharedBed off");
             r.Check(SaveGame.Instance.GetComponent<SocialLedger>() == null, "a colony that never used Social has no ledger");
+            r.Check(SaveGame.Instance.GetComponent<LifeColony>() == null, "nor a life-trait standing order");
             r.Equal(0, UnityEngine.Object.FindObjectsOfType<SharedBed>().Length, "no SharedBed component where none was saved");
             GameObject prefab = Assets.GetPrefab(LuxuryBedConfig.ID);
             r.Check(prefab.GetComponent<SharedBed>() == null, "the Comfy Bed prefab is vanilla");
             r.Check(Kit.Dupes().All(m => m.GetComponent<LifeRecord>() == null), "a colony that never used Fulfilment has no records");
             r.Check(Assets.GetPrefab(MinionConfig.ID).GetComponent<LifeRecord>() == null, "the Duplicant prefab has no record");
             r.Check(Db.Get().effects.TryGet(SocialEffects.WellSocialised) == null, "the Social need's effects are not registered");
+            r.Check(Db.Get().effects.TryGet(LifeTraits.ThrivingEffect) == null && Db.Get().traits.TryGet("DupeLife_DeepDigger") == null,
+                "Fulfilment's rewards are not registered");
         }
 
         private static void Compare(StringBuilder o, Report r, string when)

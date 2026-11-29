@@ -8,8 +8,8 @@ namespace DupeLife.Core
     /// <summary>
     /// The player's settings: one switch per part of the mod, read once when the mod loads from
     /// <c>mods/config/DupeLife/config.json</c> in the game's user folder (a missing file or field keeps the default).
-    /// There is no options screen yet, so a change needs a restart. Parts still to be built (Fulfilment, Colony life) add
-    /// their switch when they come.
+    /// There is no options screen yet, so a change needs a restart. Parts still to be built (Colony life) add their
+    /// switch when they come.
     /// </summary>
     [JsonObject(MemberSerialization.OptIn)]
     internal sealed class Options
@@ -33,7 +33,9 @@ namespace DupeLife.Core
 
         /// <summary>
         /// Each Duplicant's days: the day's good and bad events, the daily score, its last 20 cycles, likes and the pet
-        /// peeve, adding up to Fulfilment (rewards come with milestone M4).
+        /// peeve, adding up to Fulfilment, and its rewards: Thriving (+10 % skill experience, overjoyed more easily) and
+        /// three life traits. Off at load, the rewards are not registered, so they stop applying; earned traits and the
+        /// record stay in the save and apply again when it is back on.
         /// </summary>
         [JsonProperty] public bool Fulfilment { get; set; } = true;
 

@@ -106,6 +106,34 @@ namespace DupeLife
         public static LocString EffectLonelyName = "Lonely";
         public static LocString EffectLonelyTooltip = "Hardly anyone to talk to for days.";
 
+        // ---- Fulfilment rewards ----
+        public static LocString EffectThrivingName = "Thriving";
+        public static LocString EffectThrivingTooltip = "Life is going well. Learns faster, and is overjoyed more easily.";
+        public static LocString AttributeSkillExperience = "Skill experience";
+        public static LocString AttributeSkillExperienceDesc = "Extra experience towards skill points.";
+
+        // ---- Life traits ----
+        public static LocString TraitDesc = "A life trait, earned by living well. {0}";
+        public static LocString TraitWorkEffect = "+{0} {1}.";
+        public static LocString TraitDeepDigger = "Deep Digger";
+        public static LocString TraitSureBuilder = "Sure Builder";
+        public static LocString TraitPlantFriend = "Plant Friend";
+        public static LocString TraitKitchenRegular = "Kitchen Regular";
+        public static LocString TraitLabRegular = "Lab Regular";
+        public static LocString TraitCritterFriend = "Critter Friend";
+        public static LocString TraitGoodAppetite = "Good Appetite";
+        public static LocString TraitGoodAppetiteEffect = "Meals taste one grade better.";
+        public static LocString TraitContent = "Content";
+        public static LocString TraitContentEffect = "+1 morale.";
+        public static LocString TraitSoundSleeper = "Sound Sleeper";
+        public static LocString TraitSoundSleeperEffect = "Light no longer wakes them.";
+        public static LocString TraitWarmSleeper = "Warm Sleeper";
+        public static LocString TraitWarmSleeperEffect = "Cold no longer wakes them.";
+        public static LocString TraitDryFeet = "Dry Feet";
+        public static LocString TraitDryFeetEffect = "Wet feet no longer bother them.";
+        public static LocString TraitSteadyEars = "Steady Ears";
+        public static LocString TraitSteadyEarsEffect = "High pressure no longer pops their eardrums.";
+
         // ---- The day's events (Fulfilment) ----
         public static LocString LifeSleptWell = "Slept through the night";
         public static LocString LifeSleptInPrivateBedroom = "Slept in a private bedroom";

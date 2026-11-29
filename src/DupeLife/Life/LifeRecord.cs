@@ -11,8 +11,7 @@ namespace DupeLife.Life
     /// 20 cycles, the raw Fulfilment meter they add up to, likes learned from their own record (favourite meal, favourite
     /// pastime), the pet peeve (the bad event met on most days, counted double) and the "Lately" facts. Also the Social
     /// need (<see cref="LifeRecord"/>.Social.cs). On the Duplicant prefab; a save loads without the mod (the game skips the
-    /// unknown component). Fulfilment's rewards (Thriving, life traits) read <see cref="Fulfilment"/> and
-    /// <see cref="History"/>; they come with milestone M4.
+    /// unknown component). Fulfilment's rewards (Thriving, life traits) are in LifeRecord.Fulfilment.cs.
     /// </summary>
     [SerializationConfig(MemberSerialization.OptIn)]
     public sealed partial class LifeRecord : KMonoBehaviour
@@ -110,6 +109,7 @@ namespace DupeLife.Life
             live.Add(this);
             LifeHooks.Subscribe(this);
             SpawnSocial();
+            SpawnFulfilment();
         }
 
         protected override void OnCleanUp()
@@ -223,6 +223,8 @@ namespace DupeLife.Life
                         badDays[k]++;
                     }
                 }
+                CloseWorkDay();
+                UpdateRewards();
             }
             if (Options.Instance.SocialNeed)
             {
@@ -230,6 +232,7 @@ namespace DupeLife.Life
             }
             today.Clear();
             todayWith.Clear();
+            todayWork.Clear();
             litWork = 0;
             darkWork = 0;
             washPending = false;
@@ -473,6 +476,7 @@ namespace DupeLife.Life
             darkWork = other.darkWork;
             social = other.social;
             lowDays = other.lowDays;
+            CopyFulfilmentFrom(other);
         }
 
         private static List<T> Copy<T>(List<T> from) => from == null ? new List<T>() : new List<T>(from);
@@ -491,6 +495,7 @@ namespace DupeLife.Life
             washPending = false;
             litWork = 0;
             darkWork = 0;
+            ResetFulfilmentForTest();
         }
     }
 

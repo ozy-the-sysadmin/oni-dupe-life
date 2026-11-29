@@ -16,7 +16,10 @@
 //   restored     (a frame later) the new Duplicant's record has the same fields and is live; the pairs are still there
 //   save:<name>  pause and save (the temporary storage is not saved, so on load the game finds the StoredMinion in no
 //                storage and prints it back at the Printing Pod: the save/load round trip of a stored record)
-//   respawned    after loading that save: the Duplicant is back, live, with the noted fields and pairs
+//   respawned    after loading that save: the Duplicant is back, live, with the noted fields, pairs and life traits.
+//                Run it last in a session: the game's own respawn path throws once in WearableAccessorizer.Update (the
+//                outfit-change effect looks for the locker screen while the colony loads), and the error dialog that
+//                follows quits the game at the next load
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -141,7 +144,7 @@ namespace OniTests
             int id = SocialLedger.IdOf(m);
             string fields = Fields(rec);
             string pairs = Pairs(id);
-            File.WriteAllText(StateFile, name + "\n" + id + "\n" + fields + "\n" + pairs);
+            File.WriteAllText(StateFile, name + "\n" + id + "\n" + fields + "\n" + pairs + "\n" + LifeTraitIds(m));
             o.Append("  ").Append(name).Append(" id ").Append(id).Append("\n  fields ").Append(fields).Append("\n  pairs ").Append(pairs).Append('\n');
 
             if (holder == null)
@@ -199,7 +202,12 @@ namespace OniTests
             r.Check(LifeRecord.Live.Contains(rec), "the record is live again");
             r.Equal(s[3], Pairs(SocialLedger.IdOf(m)), "its pairs are still there");
             r.Check(rec.Add(LifeEvent.Harvested), "and it records events again");
+            r.Equal(s[4], LifeTraitIds(m), "its life traits are back and applied");
         }
+
+        /// <summary>The life traits applied to the Duplicant, as "traits a,b,c".</summary>
+        private static string LifeTraitIds(MinionIdentity m) =>
+            "traits " + string.Join(",", m.GetComponent<Klei.AI.Traits>().TraitList.Where(t => t.Id.StartsWith("DupeLife_")).Select(t => t.Id).OrderBy(x => x));
 
         private static void Save(string name, StringBuilder o)
         {

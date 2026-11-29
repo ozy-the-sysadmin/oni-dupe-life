@@ -79,6 +79,8 @@ namespace DupeLife.Life
         {
             Patching.Apply(harmony, AccessTools.Method(typeof(BaseMinionConfig), nameof(BaseMinionConfig.BaseMinion)), "BaseMinionConfig.BaseMinion",
                 typeof(LifeHooks), postfix: nameof(BaseMinion_Postfix));
+            Patching.Apply(harmony, AccessTools.Method(typeof(SaveGame), "OnPrefabInit"), "SaveGame.OnPrefabInit", typeof(LifeHooks),
+                postfix: nameof(SaveGame_Postfix));
             // A Duplicant moved into storage (a base-game rocket, a drop pod, a tourist module) and back is copied part by
             // part onto a new object; the record goes with it, on or off.
             Patching.Apply(harmony, AccessTools.Method(typeof(StoredMinionConfig), nameof(StoredMinionConfig.CreatePrefab)),
@@ -135,7 +137,43 @@ namespace DupeLife.Life
                 "RanchStation.RanchCreature", typeof(LifeHooks), prefix: nameof(RanchCreature_Prefix));
         }
 
-        private static void BaseMinion_Postfix(GameObject __result) => AddRecord(__result);
+        private static void BaseMinion_Postfix(GameObject __result)
+        {
+            AddRecord(__result);
+            try
+            {
+                // Thriving's skill-experience bonus needs the attribute on every Duplicant before effects are restored.
+                if (Options.Instance.Fulfilment && LifeTraits.SkillExperience != null && __result.TryGetComponent(out Modifiers modifiers)
+                    && !modifiers.initialAttributes.Contains(LifeTraits.SkillExperienceId))
+                {
+                    modifiers.initialAttributes.Add(LifeTraits.SkillExperienceId);
+                }
+            }
+            catch (Exception e)
+            {
+                Log.WarnOnce("Life.Attribute", e);
+            }
+        }
+
+        /// <summary>The colony's life-trait standing order: added while Fulfilment is on, else kept where a save holds one.</summary>
+        private static void SaveGame_Postfix(SaveGame __instance)
+        {
+            try
+            {
+                if (Options.Instance.Fulfilment)
+                {
+                    __instance.gameObject.AddOrGet<LifeColony>();
+                }
+                else
+                {
+                    KeptComponents.Keep<LifeColony>(__instance.gameObject);
+                }
+            }
+            catch (Exception e)
+            {
+                Log.WarnOnce("Life.Colony", e);
+            }
+        }
 
         private static void StoredMinion_Postfix(GameObject __result) => AddRecord(__result);
 
@@ -611,6 +649,7 @@ namespace DupeLife.Life
                     return;
                 }
                 string group = __instance.skillExperienceSkillGroup;
+                r.NoteWorkGroup(group);
                 if (!string.IsNullOrEmpty(group) && worker.TryGetComponent(out MinionResume resume)
                     && resume.AptitudeBySkillGroup.TryGetValue(new HashedString(group), out float aptitude) && aptitude > 0f)
                 {
