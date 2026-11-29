@@ -152,6 +152,7 @@ namespace DupeLife.Social
                 MinionIdentity second = first == x ? y : x;
                 AddLog(LogKind.Moment, first.GetProperName(), second.GetProperName(), kind);
             }
+            Life.LifeHooks.OnMoment(x, y, kind, actor);
             return true;
         }
 

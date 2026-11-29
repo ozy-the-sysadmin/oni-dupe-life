@@ -1,0 +1,221 @@
+namespace DupeLife.Life
+{
+    /// <summary>
+    /// The common and regular things that make a Duplicant's day better or worse (real-play-events.md, C and O rows;
+    /// the code in brackets is that file's row). Saved by number: append only.
+    /// </summary>
+    public enum LifeEvent
+    {
+        // ---- Good ----
+        SleptWell = 0,              // G1
+        SleptInPrivateBedroom = 1,  // G2
+        SleptInBedroom = 2,         // G2 (Luxury Barracks, Barracks)
+        SleptInComfyBed = 3,        // G3
+        AteGoodMeal = 4,            // G4
+        AteInGreatHall = 5,         // G5 (Great Hall, Banquet Hall)
+        AteInMessHall = 6,          // G5
+        SaltedMeal = 7,             // G6
+        HadFun = 8,                 // G7
+        Socialised = 9,             // G8
+        BreakTogether = 10,         // G9 (presence check)
+        AteTogether = 11,           // G10, G38
+        Showered = 12,              // G11
+        UsedWashroom = 13,          // G12
+        WashedHands = 14,           // G13
+        PleasantDecor = 15,         // G14
+        LevelUp = 16,               // G15
+        SkillPoint = 17,            // G16
+        LearnedSkill = 18,          // G17
+        Cheered = 19,               // G19
+        Encouraged = 20,            // G20
+        Greeted = 21,               // G21
+        GoodChat = 22,              // G22
+        Comforted = 23,             // G23
+        Massage = 24,               // G24
+        WarmedUp = 25,              // G25
+        VisitedPark = 26,           // G26
+        PhoneChat = 27,             // G27
+        NewCrew = 28,               // G28
+        GroomedCritter = 29,        // G29
+        Harvested = 30,             // G30
+        Tinkered = 31,              // G31, G32
+        SmelledFlowers = 32,        // G33
+        WorkedInLight = 33,         // G34
+        FineArt = 34,               // G35
+        Cooked = 35,                // G37
+        FlewTogether = 36,          // G40
+        FreshOil = 37,              // G42
+        EmptiedGunk = 38,           // G43
+        StarryEyed = 39,            // G44
+        AnalysedArtifact = 40,      // G45
+        WorkedSideBySide = 41,      // G46
+        WorkedInInterest = 42,      // mock-up: work in one of their interests
+        AteFavouriteMeal = 43,      // likes
+        EnjoyedFavouritePastime = 44, // likes
+
+        // ---- Bad ----
+        WokenByLight = 45,          // B1
+        WokenByCold = 46,           // B2
+        AtePoorMeal = 47,           // B3
+        AteStanding = 48,           // B4
+        DullDecor = 49,             // B5
+        TooCold = 50,               // B6
+        TooHot = 51,                // B7
+        WetFeet = 52,               // B8
+        Slipped = 53,               // B9
+        PoppedEardrums = 54,        // B10
+        PollutedAir = 55,           // B11
+        EyeIrritation = 56,         // B12
+        FullBladder = 57,           // B13
+        SoiledSuit = 58,            // B14
+        Stressed = 59,              // B18
+        SmelledStinky = 60,         // B19
+        Disagreement = 61,          // B20
+        WokenByClimber = 62,        // B21
+        WokenByNoise = 63,          // B22
+        UsedLatrine = 64,           // B23
+        NoRecreation = 65,          // B24
+        SkippedHandWash = 66,       // B25
+        DisappointingArt = 67,      // B27
+        AteAlone = 68,              // B28
+        WorkedInDark = 69,          // B29
+        LowOnOil = 70,              // B30
+        GunkTrouble = 71,           // B31
+        WaterDamage = 72,           // B32
+        MosquitoBite = 73,          // B33
+    }
+
+    /// <summary>What each event is worth to the daily score and to the Social need, and its text.</summary>
+    internal static class LifeEvents
+    {
+        public const int Count = 74;
+
+        /// <summary>Daily-score value: small 0.5, normal 1; negative for bad events.</summary>
+        private static readonly float[] Values = new float[Count]
+        {
+            // Good 0-44
+            1f, 1f, 0.5f, 0.5f, 1f, 1f, 0.5f, 0.5f, 1f, 1f,
+            1f, 1f, 0.5f, 0.5f, 0.5f, 1f, 0.5f, 1f, 1f, 1f,
+            0.5f, 0.5f, 0.5f, 1f, 0.5f, 0.5f, 1f, 1f, 0.5f, 0.5f,
+            0.5f, 0.5f, 0.5f, 0.5f, 1f, 0.5f, 1f, 1f, 0.5f, 0.5f,
+            0.5f, 0.5f, 1f, 1f, 1f,
+            // Bad 45-73
+            -1f, -1f, -1f, -0.5f, -1f, -0.5f, -0.5f, -0.5f, -0.5f, -1f,
+            -0.5f, -0.5f, -0.5f, -0.5f, -1f, -0.5f, -0.5f, -1f, -1f, -0.5f,
+            -0.5f, -0.5f, -0.5f, -0.5f, -0.5f, -1f, -1f, -0.5f, -0.5f,
+        };
+
+        public static float Value(LifeEvent e) => Valid(e) ? Values[(int)e] : 0f;
+
+        public static bool Valid(LifeEvent e) => (int)e >= 0 && (int)e < Count;
+
+        public static bool IsBad(LifeEvent e) => Value(e) < 0f;
+
+        /// <summary>How much the event fills the Social need (0 for solo events).</summary>
+        public static float SocialFill(LifeEvent e)
+        {
+            switch (e)
+            {
+                case LifeEvent.BreakTogether:
+                case LifeEvent.AteTogether:
+                    return 20f;
+                case LifeEvent.Socialised:
+                case LifeEvent.GoodChat:
+                case LifeEvent.PhoneChat:
+                    return 15f;
+                case LifeEvent.Greeted:
+                case LifeEvent.Disagreement:
+                case LifeEvent.Comforted:
+                case LifeEvent.Cheered:
+                case LifeEvent.FlewTogether:
+                    return 10f;
+                case LifeEvent.WorkedSideBySide:
+                    return 5f;
+                default:
+                    return 0f;
+            }
+        }
+
+        public static string Describe(LifeEvent e)
+        {
+            switch (e)
+            {
+                case LifeEvent.SleptWell: return Text.LifeSleptWell;
+                case LifeEvent.SleptInPrivateBedroom: return Text.LifeSleptInPrivateBedroom;
+                case LifeEvent.SleptInBedroom: return Text.LifeSleptInBedroom;
+                case LifeEvent.SleptInComfyBed: return Text.LifeSleptInComfyBed;
+                case LifeEvent.AteGoodMeal: return Text.LifeAteGoodMeal;
+                case LifeEvent.AteInGreatHall: return Text.LifeAteInGreatHall;
+                case LifeEvent.AteInMessHall: return Text.LifeAteInMessHall;
+                case LifeEvent.SaltedMeal: return Text.LifeSaltedMeal;
+                case LifeEvent.HadFun: return Text.LifeHadFun;
+                case LifeEvent.Socialised: return Text.LifeSocialised;
+                case LifeEvent.BreakTogether: return Text.LifeBreakTogether;
+                case LifeEvent.AteTogether: return Text.LifeAteTogether;
+                case LifeEvent.Showered: return Text.LifeShowered;
+                case LifeEvent.UsedWashroom: return Text.LifeUsedWashroom;
+                case LifeEvent.WashedHands: return Text.LifeWashedHands;
+                case LifeEvent.PleasantDecor: return Text.LifePleasantDecor;
+                case LifeEvent.LevelUp: return Text.LifeLevelUp;
+                case LifeEvent.SkillPoint: return Text.LifeSkillPoint;
+                case LifeEvent.LearnedSkill: return Text.LifeLearnedSkill;
+                case LifeEvent.Cheered: return Text.LifeCheered;
+                case LifeEvent.Encouraged: return Text.LifeEncouraged;
+                case LifeEvent.Greeted: return Text.LifeGreeted;
+                case LifeEvent.GoodChat: return Text.LifeGoodChat;
+                case LifeEvent.Comforted: return Text.LifeComforted;
+                case LifeEvent.Massage: return Text.LifeMassage;
+                case LifeEvent.WarmedUp: return Text.LifeWarmedUp;
+                case LifeEvent.VisitedPark: return Text.LifeVisitedPark;
+                case LifeEvent.PhoneChat: return Text.LifePhoneChat;
+                case LifeEvent.NewCrew: return Text.LifeNewCrew;
+                case LifeEvent.GroomedCritter: return Text.LifeGroomedCritter;
+                case LifeEvent.Harvested: return Text.LifeHarvested;
+                case LifeEvent.Tinkered: return Text.LifeTinkered;
+                case LifeEvent.SmelledFlowers: return Text.LifeSmelledFlowers;
+                case LifeEvent.WorkedInLight: return Text.LifeWorkedInLight;
+                case LifeEvent.FineArt: return Text.LifeFineArt;
+                case LifeEvent.Cooked: return Text.LifeCooked;
+                case LifeEvent.FlewTogether: return Text.LifeFlewTogether;
+                case LifeEvent.FreshOil: return Text.LifeFreshOil;
+                case LifeEvent.EmptiedGunk: return Text.LifeEmptiedGunk;
+                case LifeEvent.StarryEyed: return Text.LifeStarryEyed;
+                case LifeEvent.AnalysedArtifact: return Text.LifeAnalysedArtifact;
+                case LifeEvent.WorkedSideBySide: return Text.LifeWorkedSideBySide;
+                case LifeEvent.WorkedInInterest: return Text.LifeWorkedInInterest;
+                case LifeEvent.AteFavouriteMeal: return Text.LifeAteFavouriteMeal;
+                case LifeEvent.EnjoyedFavouritePastime: return Text.LifeEnjoyedFavouritePastime;
+                case LifeEvent.WokenByLight: return Text.LifeWokenByLight;
+                case LifeEvent.WokenByCold: return Text.LifeWokenByCold;
+                case LifeEvent.AtePoorMeal: return Text.LifeAtePoorMeal;
+                case LifeEvent.AteStanding: return Text.LifeAteStanding;
+                case LifeEvent.DullDecor: return Text.LifeDullDecor;
+                case LifeEvent.TooCold: return Text.LifeTooCold;
+                case LifeEvent.TooHot: return Text.LifeTooHot;
+                case LifeEvent.WetFeet: return Text.LifeWetFeet;
+                case LifeEvent.Slipped: return Text.LifeSlipped;
+                case LifeEvent.PoppedEardrums: return Text.LifePoppedEardrums;
+                case LifeEvent.PollutedAir: return Text.LifePollutedAir;
+                case LifeEvent.EyeIrritation: return Text.LifeEyeIrritation;
+                case LifeEvent.FullBladder: return Text.LifeFullBladder;
+                case LifeEvent.SoiledSuit: return Text.LifeSoiledSuit;
+                case LifeEvent.Stressed: return Text.LifeStressed;
+                case LifeEvent.SmelledStinky: return Text.LifeSmelledStinky;
+                case LifeEvent.Disagreement: return Text.LifeDisagreement;
+                case LifeEvent.WokenByClimber: return Text.LifeWokenByClimber;
+                case LifeEvent.WokenByNoise: return Text.LifeWokenByNoise;
+                case LifeEvent.UsedLatrine: return Text.LifeUsedLatrine;
+                case LifeEvent.NoRecreation: return Text.LifeNoRecreation;
+                case LifeEvent.SkippedHandWash: return Text.LifeSkippedHandWash;
+                case LifeEvent.DisappointingArt: return Text.LifeDisappointingArt;
+                case LifeEvent.AteAlone: return Text.LifeAteAlone;
+                case LifeEvent.WorkedInDark: return Text.LifeWorkedInDark;
+                case LifeEvent.LowOnOil: return Text.LifeLowOnOil;
+                case LifeEvent.GunkTrouble: return Text.LifeGunkTrouble;
+                case LifeEvent.WaterDamage: return Text.LifeWaterDamage;
+                case LifeEvent.MosquitoBite: return Text.LifeMosquitoBite;
+                default: return e.ToString();
+            }
+        }
+    }
+}

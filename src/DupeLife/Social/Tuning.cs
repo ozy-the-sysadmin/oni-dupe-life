@@ -64,6 +64,10 @@ namespace DupeLife.Social
         public const float GriefCycles = 3f;
         public const float PrintDayMorale = 2f;
 
+        // ---- Social need (its levels are in LifeRecord.Social.cs) ----
+        public const float WellSocialisedMorale = 1f;
+        public const float LonelyMorale = -1f;
+
         // ---- Affinity at breaks (Affinity.cs) ----
         /// <summary>Path cost of one cell of walking for a Duplicant (the game's floor step costs 10).</summary>
         public const int PathCostPerCell = 10;

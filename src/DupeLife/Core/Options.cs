@@ -31,6 +31,15 @@ namespace DupeLife.Core
         /// <summary>Friends and partners prefer to relax and eat near each other, rivals apart. Needs <see cref="Social"/>.</summary>
         [JsonProperty] public bool Affinity { get; set; } = true;
 
+        /// <summary>
+        /// Each Duplicant's days: the day's good and bad events, the daily score, its last 20 cycles, likes and the pet
+        /// peeve, adding up to Fulfilment (rewards come with milestone M4).
+        /// </summary>
+        [JsonProperty] public bool Fulfilment { get; set; } = true;
+
+        /// <summary>The Social need: "Well socialised" (+1 morale) and "Lonely" (-1 after days alone).</summary>
+        [JsonProperty] public bool SocialNeed { get; set; } = true;
+
         /// <summary>Cycles in a year: a Duplicant's print day comes round once a year.</summary>
         [JsonProperty] public int YearCycles { get; set; } = 50;
 

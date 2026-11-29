@@ -132,10 +132,10 @@ namespace OniTests
         {
             r.Check(SocialLedger.Instance != null, "ledger on the colony");
             DupeLife.Core.Options options = DupeLife.Core.Options.Instance;
-            r.Check(options.Social && options.LifeTab && options.SharedBed && options.Affinity, "every part on by default");
+            r.Check(options.Social && options.LifeTab && options.SharedBed && options.Affinity && options.Fulfilment && options.SocialNeed, "every part on by default");
             r.Equal(50, options.YearCycles, "a year is 50 cycles by default");
             foreach (string id in new[] { SocialEffects.Company, SocialEffects.PartnerCompany, SocialEffects.Friction, SocialEffects.SleptBeside,
-                SocialEffects.Missing, SocialEffects.Grieving, SocialEffects.Bereaved, SocialEffects.PrintDay })
+                SocialEffects.Missing, SocialEffects.Grieving, SocialEffects.Bereaved, SocialEffects.PrintDay, SocialEffects.WellSocialised, SocialEffects.Lonely })
             {
                 r.Check(Db.Get().effects.TryGet(id) != null, "effect " + id);
             }

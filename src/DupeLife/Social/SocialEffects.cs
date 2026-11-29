@@ -14,6 +14,15 @@ namespace DupeLife.Social
         public const string Grieving = "DupeLife_Grieving";
         public const string Bereaved = "DupeLife_Bereaved";
         public const string PrintDay = "DupeLife_PrintDay";
+        public const string WellSocialised = "DupeLife_WellSocialised";
+        public const string Lonely = "DupeLife_Lonely";
+
+        /// <summary>The Social need's two effects, with no time limit. Not registered while that option is off, so a save drops them on load.</summary>
+        public static void RegisterSocialNeed()
+        {
+            Make(WellSocialised, Text.EffectWellSocialisedName, Text.EffectWellSocialisedTooltip, 0f, Tuning.WellSocialisedMorale, false);
+            Make(Lonely, Text.EffectLonelyName, Text.EffectLonelyTooltip, 0f, Tuning.LonelyMorale, true);
+        }
 
         public static void Register()
         {

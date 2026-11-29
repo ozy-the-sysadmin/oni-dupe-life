@@ -26,8 +26,15 @@ staticID `DupeLife`, assembly and namespace `DupeLife`, log prefix `[DupeLife]`.
   above a Social section (their pairs, strongest bond first); both are placeholders until the mock-up is approved. The
   Bio tab keeps a Social section whose "Social log" line opens the colony's ties, recent events and coming print days.
   Nothing pops up during play.
+- **A Duplicant's days** (`Life/`): each Duplicant records the day's good and bad events from the game (74 kinds:
+  sleep, meals, rooms, recreation, chats, work, wet feet, popped eardrums...), each counting once a day. At each new
+  cycle the day is scored (small events 0.5, normal 1, clamped to -3..+3) into a 20-cycle history and a Fulfilment
+  meter (0-100; its rewards come later). Their favourite meal and pastime are learned from what they eat and use most;
+  the bad event met on most days is their pet peeve and counts double.
+- **Social need**: chats, greetings, meals and breaks with others fill it, each cycle drains it. "Well socialised" (+1
+  morale) while high, "Lonely" (-1) after three cycles low.
 
-Every number is in `src/DupeLife/Social/Tuning.cs` and `Social/Moments.cs`.
+Every number is in `src/DupeLife/Social/Tuning.cs`, `Social/Moments.cs`, `Life/LifeEvent.cs` and `Life/LifeRecord*.cs`.
 
 ## Options
 
@@ -35,11 +42,13 @@ One switch per part, read when the game starts from `mods\config\DupeLife\config
 (no options screen yet; a missing file or field keeps the default):
 
 ```json
-{ "Social": true, "LifeTab": true, "SharedBed": true, "Affinity": true, "YearCycles": 50 }
+{ "Social": true, "LifeTab": true, "SharedBed": true, "Affinity": true, "Fulfilment": true, "SocialNeed": true,
+  "YearCycles": 50 }
 ```
 
 A part that is off adds nothing to a colony that never used it; what a colony already has from it (its ties, side
-B's sleeper) stays in the save untouched and comes back when the part is on again. `Affinity` needs `Social`.
+B's sleeper, a Duplicant's days) stays in the save untouched and comes back when the part is on again; the Social
+need's effects are dropped while it is off. `Affinity` needs `Social`.
 `YearCycles` (10 to 500) sets how often print days come round.
 
 ## Build

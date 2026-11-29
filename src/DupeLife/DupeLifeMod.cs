@@ -1,5 +1,6 @@
 using System;
 using DupeLife.Core;
+using DupeLife.Life;
 using DupeLife.Places;
 using DupeLife.Social;
 using DupeLife.Ui;
@@ -29,10 +30,18 @@ namespace DupeLife
                 {
                     SharedBed.Install(harmony);
                 }
-                if (options.Social)
+                LifeHooks.InstallPrefab(harmony);
+                if (options.Social || options.SocialNeed)
                 {
                     Patching.Apply(harmony, AccessTools.Method(typeof(Db), nameof(Db.Initialize)), "Db.Initialize", typeof(DupeLifeMod),
                         postfix: nameof(Db_Initialize_Postfix));
+                }
+                if (LifeRecord.Running)
+                {
+                    LifeHooks.Install(harmony);
+                }
+                if (options.Social)
+                {
                     Hooks.Install(harmony);
                     BioSection.Install(harmony);
                     if (options.Affinity)
@@ -44,8 +53,9 @@ namespace DupeLife
                 {
                     DupeTabs.Install(harmony);
                 }
-                Log.Info(string.Format("options: social {0}, Life tab {1}, shared bed {2}, affinity {3}, year {4} cycles",
-                    options.Social, options.LifeTab, options.SharedBed, options.Affinity, options.YearCycles));
+                Log.Info(string.Format("options: social {0}, Life tab {1}, shared bed {2}, affinity {3}, fulfilment {4}, social need {5}, year {6} cycles",
+                    options.Social, options.LifeTab, options.SharedBed, options.Affinity, options.Fulfilment, options.SocialNeed,
+                    options.YearCycles));
             }
             catch (Exception e)
             {
@@ -57,7 +67,15 @@ namespace DupeLife
         {
             try
             {
-                SocialEffects.Register();
+                Options options = Options.Instance;
+                if (options.Social)
+                {
+                    SocialEffects.Register();
+                }
+                if (options.SocialNeed)
+                {
+                    SocialEffects.RegisterSocialNeed();
+                }
             }
             catch (Exception e)
             {
