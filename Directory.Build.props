@@ -10,9 +10,21 @@
     <PathMap>$(MSBuildThisFileDirectory)=/_/</PathMap>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <!-- Game assemblies to compile against: -p:GameManaged=<path> or a GameManaged environment variable; default a local
-         reference copy (git-ignored) in a sibling Gravitas Toolkit checkout, else the default Steam library. -->
+         reference copy (git-ignored) in a sibling Gravitas Toolkit checkout, else the game's own install, found wherever
+         it is by the toolbox (kit/OniGamePaths.props, through Moono). -->
     <GameManaged Condition="'$(GameManaged)' == '' and Exists('$(MSBuildThisFileDirectory)..\onimods\_refs\managed-764025')">$(MSBuildThisFileDirectory)..\onimods\_refs\managed-764025</GameManaged>
-    <GameManaged Condition="'$(GameManaged)' == ''">$(MSBuildProgramFiles32)\Steam\steamapps\common\OxygenNotIncluded\OxygenNotIncluded_Data\Managed</GameManaged>
-    <OniUserDir>$(USERPROFILE)\Documents\Klei\OxygenNotIncluded</OniUserDir>
+    <!-- The ONI Modding Toolbox version this mod uses (game paths for the build, the test harness and its test kit). Each
+         machine keeps a read-only copy of the tag in %LOCALAPPDATA%\oni-modding-toolbox\v<version>. -->
+    <OniToolboxVersion>0.2.1</OniToolboxVersion>
+    <OniToolboxDir Condition="'$(OniToolboxDir)' == ''">$(LOCALAPPDATA)\oni-modding-toolbox\v$(OniToolboxVersion)</OniToolboxDir>
+    <OniToolboxDir>$(OniToolboxDir.TrimEnd('\'))</OniToolboxDir>
   </PropertyGroup>
+  <!-- GameManaged when still unset, and OniUserDir (the game's user folder, where -p:Deploy=true copies the mod). -->
+  <Import Project="$(OniToolboxDir)\kit\OniGamePaths.props" Condition="Exists('$(OniToolboxDir)\kit\OniGamePaths.props')" />
+
+  <!-- Stops before anything else when the toolbox version is missing, with what to do, instead of a wall of
+       compile errors. -->
+  <Target Name="CheckOniToolbox" BeforeTargets="Restore;CollectPackageReferences;PrepareForBuild" Condition="!Exists('$(OniToolboxDir)\kit\OniGamePaths.props')">
+    <Error Text="ONI Modding Toolbox v$(OniToolboxVersion) not found at $(OniToolboxDir). Fetch that tag of the toolbox repository into it (the toolbox's oni-modding skill, reference/toolbox-versions.md), or pass -p:OniToolboxDir=&lt;folder&gt;." />
+  </Target>
 </Project>

@@ -1,0 +1,8 @@
+{
+  "modId": "DupeLife",
+  "title": "Dupe Life",
+  "project": "src/DupeLife/DupeLife.csproj",
+  "testSaves": "ToolkitTest",
+  "logTag": "DupeLife",
+  "defaultSaves": ["B5_E1_SO.sav", "ToolkitTest.sav"]
+}

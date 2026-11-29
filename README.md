@@ -32,20 +32,25 @@ dotnet build src/DupeLife/DupeLife.csproj -c Release   # 0 warnings, 0 errors
 ```
 
 Game assemblies: `-p:GameManaged=<game>\OxygenNotIncluded_Data\Managed`, a `GameManaged` environment variable, or a
-local reference copy in a sibling Gravitas Toolkit checkout (`..\onimods\_refs\managed-764025`). `-p:Deploy=true` copies
-the mod into `mods\Dev\DupeLife` of the game's user folder (`OniUserDir`).
+local reference copy in a sibling Gravitas Toolkit checkout (`..\onimods\_refs\managed-764025`), else the game's install as the
+ONI Modding Toolbox finds it. `-p:Deploy=true` copies the mod into `mods\Dev\DupeLife` of the game's user folder (`OniUserDir`).
 
 ## Test
 
-With the Gravitas Toolkit harness (in its `tools` folder):
+With the ONI Modding Toolbox's harness (`<toolbox>\harness\oniprobe.ps1`, `<toolbox>` being
+`%LOCALAPPDATA%\oni-modding-toolbox\v<OniToolboxVersion>`, the version in `Directory.Build.props`), from this
+repository's root. `oniprobe.json` names the mod and its test saves (the Gravitas Toolkit's `ToolkitTest` folder; set
+`ONIPROBE_TEST_SAVES` for the session when they sit in an older-named folder).
 
 ```powershell
-.\probe.ps1 start -Background -ExtraMods <this repo>\src\DupeLife\DupeLife.csproj
-.\probe.ps1 test <this repo>\tests\RelationshipsLab.cs ToolkitTests.RelationshipsLab.Run "check;natural:120" -Background
-.\probe.ps1 stop -Background
+<toolbox>\harness\oniprobe.ps1 list                                    # harness games already running, free memory
+<toolbox>\harness\oniprobe.ps1 start -Background -Instance dupelife
+<toolbox>\harness\oniprobe.ps1 test tests\TabsTest.cs OniTests.TabsTest.Run "check" -Background -Instance dupelife
+<toolbox>\harness\oniprobe.ps1 stop -Background -Instance dupelife
 ```
 
-Steps of the lab are listed in the header of `tests/RelationshipsLab.cs`.
+Each test lists its steps in its header comment (`tests/RelationshipsLab.cs`, `tests/SharedBedTest.cs`,
+`tests/TabsTest.cs`). Full harness reference: `<toolbox>\harness\README.md`.
 
 ## Save safety
 
