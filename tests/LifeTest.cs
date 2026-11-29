@@ -1,6 +1,6 @@
 // A Duplicant's days and the Social need (milestones M2, M3), run with the toolbox's harness from the repository root
 // (the oniprobe MCP tools, or <toolbox>\harness\oniprobe.ps1):
-//   test tests\LifeTest.cs  arg "check;scorer;likes;social;natural:240;newday"
+//   test tests\LifeTest.cs  arg "check;scorer;likes;social;natural:60;newday"
 // The scorer steps work on the first Duplicant (by name), paused, through the record's real entry points (effects
 // added, game events triggered on the Duplicant) and end each day with CloseDay, the NewDay roll's own call. They
 // leave that Duplicant's record full of test days.
@@ -14,7 +14,8 @@
 //   social     Well socialised on at 70, kept down to 40, off below; three day ends low make Lonely (not two); chats,
 //              greetings and a shared meal fill the need back over 30 and Lonely goes; both effects are morale modifiers
 //   natural:<s> run <s> game seconds and print what each Duplicant's day holds (the real hooks at work)
-//   newday     run until the next cycle: every record closed its day (one more history entry, today's list restarted)
+//   newday     the clock jumped to 10 s before the cycle ends, run into the next cycle: every record closed its day
+//              (one more history entry, today's list restarted)
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -269,8 +270,10 @@ namespace OniTests
             int cycle = GameClock.Instance.GetCycle();
             Dictionary<MinionIdentity, int> history = d.ToDictionary(m => m, m => m.GetComponent<LifeRecord>().History.Count);
             Dictionary<MinionIdentity, string> days = d.ToDictionary(m => m, m => Day(m.GetComponent<LifeRecord>()));
+            // The clock jumps to 10 s before the cycle ends (a background game runs too slowly to wait out a cycle).
+            GameClock.Instance.timeSinceStartOfCycle = Mathf.Max(GameClock.Instance.timeSinceStartOfCycle, 590f);
             bool[] ok = new bool[1];
-            yield return RunUntil(() => GameClock.Instance.GetCycle() > cycle, 660f, ok, null, 3);
+            yield return RunUntil(() => GameClock.Instance.GetCycle() > cycle, 60f, ok, null, 3);
             yield return RunFor(2f);
             if (!r.Require(ok[0], "a new cycle came")) yield break;
             foreach (MinionIdentity m in d)

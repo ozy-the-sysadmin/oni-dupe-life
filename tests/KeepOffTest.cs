@@ -7,9 +7,10 @@
 // Steps (';'-separated):
 //   seed:<name>   note every pair (names, tie, bond, mood, memories) and every Comfy Bed whose side B is owned (cell,
 //                 owner), then pause and save to <name>.sav
-//   write:<on|off> write the mod's config.json in the running profile with Social and SharedBed on or off ("on" deletes it)
-//   never         Social and SharedBed off: a colony that never used them has no ledger and no SharedBed component
-//   off           Social and SharedBed off: the ledger and the beds are back as noted; 60 game seconds change nothing
+//   write:<on|off> write the mod's config.json in the running profile with every saved part (Social, SharedBed,
+//                 Fulfilment, SocialNeed, PartnerBedroom) on or off ("on" deletes it)
+//   never         every part off: a colony that never used them has no ledger, no SharedBed component, no Duplicant record
+//   off           every part off: the ledger, the beds and the Duplicants' days are back as noted; 60 game seconds change nothing
 //                 (no decay, no presence check); no side B is spawned
 //   back          both on again: the ledger and side B's owners are as noted (checked paused, right after the load),
 //                 and side B is spawned and owned again
@@ -22,6 +23,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using DupeLife.Core;
+using DupeLife.Life;
 using DupeLife.Places;
 using DupeLife.Social;
 using UnityEngine;
@@ -101,6 +103,16 @@ namespace OniTests
                 }
                 lines.Add("log " + l.Log.Count);
             }
+            foreach (MinionIdentity m in Kit.Dupes())
+            {
+                LifeRecord rec = m.GetComponent<LifeRecord>();
+                if (rec != null)
+                {
+                    lines.Add("life " + m.GetProperName() + " day=" + rec.Day + " today=" + string.Join(",", rec.TodayRaw.Select(k => k.ToString()).ToArray())
+                        + " hist=" + string.Join(",", rec.History.Select(F).ToArray()) + " f=" + F(rec.Fulfilment) + " social=" + F(rec.Social)
+                        + " low=" + rec.LowDays + " meal=" + (rec.FavouriteMeal?.Id ?? "-") + " peeve=" + rec.PetPeeve);
+                }
+            }
             foreach (SharedBed bed in UnityEngine.Object.FindObjectsOfType<SharedBed>())
             {
                 MinionAssignablesProxy owner = bed.SavedSideBOwner;
@@ -119,6 +131,7 @@ namespace OniTests
             foreach (string line in lines) o.Append("  ").Append(line).Append('\n');
             r.Check(lines.Any(x => x.StartsWith("pair ") && !x.Contains("tie=None")), "some ties to keep");
             r.Check(lines.Any(x => x.StartsWith("bed ")), "a Comfy Bed with side B owned");
+            r.Check(lines.Any(x => x.StartsWith("life ") && !x.Contains(" hist= ")), "a Duplicant's days to keep");
             File.WriteAllLines(StateFile, lines.ToArray());
         }
 
@@ -138,7 +151,7 @@ namespace OniTests
                 return;
             }
             Directory.CreateDirectory(Path.GetDirectoryName(path));
-            File.WriteAllText(path, "{ \"Social\": false, \"SharedBed\": false }");
+            File.WriteAllText(path, "{ \"Social\": false, \"SharedBed\": false, \"Fulfilment\": false, \"SocialNeed\": false, \"PartnerBedroom\": false }");
             o.Append("  wrote ").Append(path).Append('\n');
         }
 
@@ -149,6 +162,9 @@ namespace OniTests
             r.Equal(0, UnityEngine.Object.FindObjectsOfType<SharedBed>().Length, "no SharedBed component where none was saved");
             GameObject prefab = Assets.GetPrefab(LuxuryBedConfig.ID);
             r.Check(prefab.GetComponent<SharedBed>() == null, "the Comfy Bed prefab is vanilla");
+            r.Check(Kit.Dupes().All(m => m.GetComponent<LifeRecord>() == null), "a colony that never used Fulfilment has no records");
+            r.Check(Assets.GetPrefab(MinionConfig.ID).GetComponent<LifeRecord>() == null, "the Duplicant prefab has no record");
+            r.Check(Db.Get().effects.TryGet(SocialEffects.WellSocialised) == null, "the Social need's effects are not registered");
         }
 
         private static void Compare(StringBuilder o, Report r, string when)
@@ -172,6 +188,9 @@ namespace OniTests
             r.Equal(ticks, l != null ? l.PresenceTicks : -1, "no presence check while off");
             r.Check(UnityEngine.Object.FindObjectsOfType<SharedBed>().All(b => b.SideB == null), "no side B spawned while off");
             r.Equal(0, UnityEngine.Object.FindObjectsOfType<SharedBedSide>().Length, "no side B entity");
+            r.Check(!LifeRecord.Running && LifeRecord.Live.Count == 0, "the kept records are idle");
+            r.Check(Kit.Dupes().All(m => !m.GetComponent<Klei.AI.Effects>().HasEffect(SocialEffects.WellSocialised) && !m.GetComponent<Klei.AI.Effects>().HasEffect(SocialEffects.Lonely)),
+                "no Social need effect while off");
         }
     }
 }
