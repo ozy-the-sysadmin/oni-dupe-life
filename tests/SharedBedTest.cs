@@ -4,7 +4,8 @@
 //   oniprobe.ps1 test tests\SharedBedTest.cs OniTests.TestLab.Load SharedBed_P1 -Background
 //   oniprobe.ps1 test tests\SharedBedTest.cs OniTests.SharedBedTest.Run "restored" -Background
 // Steps (';'-separated):
-//   setup          carve a sealed 10x7 lab near the colony, one Comfy Bed and two crown mouldings: a Private Bedroom
+//   setup          carve a sealed 10x7 lab near the colony (a site holding world-gen objects is skipped), one Comfy
+//                  Bed and two crown mouldings: a Private Bedroom
 //   sleep          two Duplicants (first two non-Bionic by name): A owns the bed, B its second side; an all-sleep
 //                  schedule until both sleep; checks both sleep on that bed at once, on opposite halves, and both get
 //                  the Private Bedroom effects
@@ -118,10 +119,27 @@ namespace OniTests
         private static IEnumerator Setup(StringBuilder o, Report r)
         {
             MinionIdentity d = Sleepers().First();
-            if (!r.Require(FindPlace(d, out labX, out labY), "lab place found")) yield break;
-            o.Append("  lab ").Append(labX).Append(',').Append(labY).Append('\n');
-            int[] deleted = new int[1];
-            yield return Carve(labX, labY, LabW, LabH, Interiors, deleted);
+            // A site that holds world-gen objects after carving (TestLab.ForeignObjects, tests/LabSites.cs) is left for
+            // the next one, so the room is exactly what the test builds.
+            HashSet<int> skip = new HashSet<int>();
+            bool empty = false;
+            for (int attempt = 0; attempt < 6 && !empty; attempt++)
+            {
+                if (!r.Require(FindPlace(d, skip, out labX, out labY), "lab place found")) yield break;
+                o.Append("  lab ").Append(labX).Append(',').Append(labY).Append('\n');
+                int[] deleted = new int[1];
+                yield return Carve(labX, labY, LabW, LabH, Interiors, deleted);
+                List<string> foreign = ForeignObjects(labX, labY, LabW, LabH);
+                empty = foreign.Count == 0;
+                if (!empty)
+                {
+                    o.Append("  site holds ").Append(string.Join(", ", foreign)).Append(": next site\n");
+                    skip.Add(Grid.XYToCell(labX, labY));
+                }
+            }
+            if (!r.Require(empty, "an empty site within 6 tries")) yield break;
+            int plants = ClearWildPlants(labX, labY, LabW, LabH);
+            if (plants > 0) o.Append("  removed ").Append(plants).Append(" wild plants from the lab\n");
             bed = Build("LuxuryBed", L(4, 1), o, "4,1");
             Build("CrownMoulding", L(2, 5), o, "2,5");
             Build("CrownMoulding", L(7, 5), o, "7,5");
@@ -136,7 +154,7 @@ namespace OniTests
 
         private static Room RoomAt() => Game.Instance.roomProber.GetCavityForCell(L(4, 3))?.room;
 
-        private static bool FindPlace(MinionIdentity d, out int x0, out int y0)
+        private static bool FindPlace(MinionIdentity d, HashSet<int> skip, out int x0, out int y0)
         {
             int world = d.GetMyWorldId();
             Vector2I c = Grid.PosToXY(d.transform.position);
@@ -148,7 +166,7 @@ namespace OniTests
             list.Sort((p, q) => (Math.Abs(p.x - c.x) + Math.Abs(p.y - c.y)).CompareTo(Math.Abs(q.x - c.x) + Math.Abs(q.y - c.y)));
             foreach (Vector2I p in list)
             {
-                if (Fits(p.x, p.y, world))
+                if (!skip.Contains(Grid.XYToCell(p.x, p.y)) && Fits(p.x, p.y, world))
                 {
                     x0 = p.x;
                     y0 = p.y;

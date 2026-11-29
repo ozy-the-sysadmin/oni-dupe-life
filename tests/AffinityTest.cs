@@ -130,8 +130,8 @@ namespace OniTests
             // A failed setup leaves no lab behind for the later steps (they would read an old one at a wrong origin).
             objs.Clear();
             if (File.Exists(StateFile)) File.Delete(StateFile);
-            // Fits sees nothing at some world-gen sites that hold Gravitas buildings or wild plants (found inside the
-            // corridor after carving); such a site is left for the next one, so every run gets an empty corridor.
+            // A site that holds world-gen objects after carving (TestLab.ForeignObjects, tests/LabSites.cs) is left for
+            // the next one, so every run gets an empty corridor.
             HashSet<int> skip = new HashSet<int>();
             bool empty = false;
             for (int attempt = 0; attempt < 6 && !empty; attempt++)
@@ -144,7 +144,7 @@ namespace OniTests
                 yield return Carve(labX, labY, LabW, LabH, Interiors, deleted, ring: SimHashes.SuperInsulator);
                 // Solids displaced out of the walls can settle inside; a second pass clears them.
                 yield return Carve(labX, labY, LabW, LabH, Interiors, deleted, ring: SimHashes.SuperInsulator);
-                List<string> foreign = Foreign();
+                List<string> foreign = ForeignObjects(labX, labY, LabW, LabH);
                 empty = foreign.Count == 0;
                 if (!empty)
                 {
@@ -158,7 +158,7 @@ namespace OniTests
                 for (int x = 1; x < LabW - 1; x++)
                     if (!Grid.Element[L(x, y)].IsGas) solid++;
             if (!r.Require(solid == 0, "the corridor is all air", solid + " cells not gas")) yield break;
-            int plants = ClearForeign();
+            int plants = ClearWildPlants(labX, labY, LabW, LabH);
             if (plants > 0) o.Append("  removed ").Append(plants).Append(" wild plants from the corridor\n");
             for (int i = 0; i < ChairNames.Length; i++) objs[ChairNames[i]] = Build("BeachChair", L(ChairX[i], 1), o, ChairNames[i]);
             for (int i = 0; i < TableNames.Length; i++) objs[TableNames[i]] = Build("DiningTable", L(TableX[i], 1), o, TableNames[i]);
@@ -173,35 +173,6 @@ namespace OniTests
                 room == null ? "none" : room.roomType.Id);
             r.Check(objs.Values.All(g => g != null), "every chair and table built");
             r.Check(ChairNames.All(n => objs[n].GetComponent<Operational>().IsOperational), "every chair operational");
-        }
-
-        /// <summary>World-gen buildings (Gravitas facilities, tiles) in the lab or its walls, apart from wild plants.</summary>
-        private static List<string> Foreign()
-        {
-            HashSet<GameObject> found = new HashSet<GameObject>();
-            for (int y = 0; y < LabH; y++)
-                for (int x = 0; x < LabW; x++)
-                    for (int l = 0; l < (int)ObjectLayer.NumLayers; l++)
-                    {
-                        if (l == (int)ObjectLayer.Pickupables) continue;
-                        GameObject b = Grid.Objects[L(x, y), l];
-                        if (b != null && !b.HasTag(GameTags.Plant) && !b.name.StartsWith("ExteriorWall") && b.GetComponent<MinionIdentity>() == null) found.Add(b);
-                    }
-            return found.Select(b => b.name).Distinct().ToList();
-        }
-
-        /// <summary>Wild plants left inside the carved corridor (Fits does not see them either) are destroyed.</summary>
-        private static int ClearForeign()
-        {
-            HashSet<GameObject> found = new HashSet<GameObject>();
-            for (int y = 1; y < LabH - 1; y++)
-                for (int x = 1; x < LabW - 1; x++)
-                {
-                    GameObject b = Grid.Objects[L(x, y), (int)ObjectLayer.Building];
-                    if (b != null && b.HasTag(GameTags.Plant)) found.Add(b);
-                }
-            foreach (GameObject b in found) Util.KDestroyGameObject(b);
-            return found.Count;
         }
 
         /// <summary>

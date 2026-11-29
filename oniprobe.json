@@ -4,5 +4,6 @@
   "project": "src/DupeLife/DupeLife.csproj",
   "testSaves": "ToolkitTest",
   "logTag": "DupeLife",
-  "defaultSaves": ["B5_E1_SO.sav", "ToolkitTest.sav"]
+  "defaultSaves": ["B5_E1_SO.sav", "ToolkitTest.sav"],
+  "testKit": ["tests/LabSites.cs"]
 }

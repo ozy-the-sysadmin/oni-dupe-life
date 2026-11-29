@@ -4,7 +4,8 @@
 // Steps (';'-separated):
 //   check          ledger and effects registered, no Shared Quarters room type, default options (a year of 50 cycles)
 //   natural:<s>    run the game <s> game seconds untouched and report what the real hooks recorded
-//   find; carve    a 14x7 sealed room near the colony (origin kept in the state folder)
+//   find; carve    a 14x7 sealed room near the colony (origin kept in the state folder; carve moves on from a site
+//                  holding world-gen objects)
 //   room           two Comfy Beds and two crown mouldings in it; checks the room is a Luxury Barracks
 //   decor          only the mouldings (a room built by an older version of this step)
 //   stage          the first three Duplicants (by name): A+B partners, B+C friends, A+C rivals, C's print day today
@@ -216,6 +217,17 @@ namespace OniTests
 
         private static IEnumerator FindLab(StringBuilder o, Report r)
         {
+            if (Place(new HashSet<int>(), o))
+            {
+                r.Check(true, "lab place found");
+                yield break;
+            }
+            r.Check(false, "lab place found (nothing carved)");
+        }
+
+        /// <summary>The nearest free site not in <paramref name="skip"/>; noted in the state folder.</summary>
+        private static bool Place(HashSet<int> skip, StringBuilder o)
+        {
             labWorld = -1;
             MinionIdentity d = Dupes().First();
             int home = d.GetMyWorldId();
@@ -229,14 +241,13 @@ namespace OniTests
             list.Sort((a, b) => (Math.Abs(a.x - c.x) + Math.Abs(a.y - c.y)).CompareTo(Math.Abs(b.x - c.x) + Math.Abs(b.y - c.y)));
             foreach (Vector2I p in list)
             {
-                if (!Fits(p.x, p.y, home)) continue;
+                if (skip.Contains(Grid.XYToCell(p.x, p.y)) || !Fits(p.x, p.y, home)) continue;
                 labX = p.x; labY = p.y; labWorld = home;
                 File.WriteAllText(LabFile, labX + "," + labY + "," + labWorld);
                 o.Append("  lab ").Append(labX).Append(',').Append(labY).Append(" world ").Append(home).Append('\n');
-                r.Check(true, "lab place found");
-                yield break;
+                return true;
             }
-            r.Check(false, "lab place found (nothing carved)");
+            return false;
         }
 
         private static bool Fits(int x0, int y0, int w)
@@ -258,8 +269,21 @@ namespace OniTests
         private static IEnumerator CarveLab(StringBuilder o, Report r)
         {
             if (!r.Check(labWorld >= 0, "lab found")) yield break;
-            int[] deleted = new int[1];
-            yield return Carve(labX, labY, LabW, LabH, Interiors, deleted);
+            // A site that holds world-gen objects after carving (TestLab.ForeignObjects, tests/LabSites.cs) is left for
+            // the next one, so the room is exactly what the test builds.
+            HashSet<int> skip = new HashSet<int>();
+            for (int attempt = 0; ; attempt++)
+            {
+                int[] deleted = new int[1];
+                yield return Carve(labX, labY, LabW, LabH, Interiors, deleted);
+                List<string> foreign = ForeignObjects(labX, labY, LabW, LabH);
+                if (foreign.Count == 0) break;
+                o.Append("  site holds ").Append(string.Join(", ", foreign)).Append(": next site\n");
+                skip.Add(Grid.XYToCell(labX, labY));
+                if (!r.Check(attempt < 5 && Place(skip, o), "an empty site within 6 tries")) yield break;
+            }
+            int plants = ClearWildPlants(labX, labY, LabW, LabH);
+            if (plants > 0) o.Append("  removed ").Append(plants).Append(" wild plants from the lab\n");
             r.Check(Grid.Solid[L(0, 0)] && !Grid.Solid[L(3, 3)], "lab carved");
             CameraController.Instance.SnapTo(new Vector3(labX + LabW / 2f, labY + LabH / 2f, CameraController.Instance.transform.position.z), 9f);
         }
