@@ -9,7 +9,7 @@ using UnityEngine;
 namespace DupeLife.Ui
 {
     /// <summary>
-    /// A "Relationships" section in the Duplicant's Bio tab: ties first (partner, friends, rivals), then the closest
+    /// A social section in the Duplicant's Bio tab: ties first (partner, friends, rivals), then the closest
     /// non-ties, the next print day, and a line that opens the social log. Each row's tooltip lists the bond, today's
     /// mood, the compatibility and the memories behind it. Refreshed with the tab (once a second).
     /// </summary>

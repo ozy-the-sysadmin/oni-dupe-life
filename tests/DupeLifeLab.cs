@@ -1,6 +1,6 @@
 // In-game lab for Dupe Life, run with the toolbox's harness from the repository root (<toolbox>\harness\oniprobe.ps1):
 //   oniprobe.ps1 start -Background
-//   oniprobe.ps1 test tests\RelationshipsLab.cs OniTests.RelationshipsLab.Run "check;natural:120" -Background
+//   oniprobe.ps1 test tests\DupeLifeLab.cs OniTests.DupeLifeLab.Run "check;natural:120" -Background
 // Steps (';'-separated):
 //   check          ledger and effects registered, no Shared Quarters room type
 //   natural:<s>    run the game <s> game seconds untouched and report what the real hooks recorded
@@ -10,15 +10,16 @@
 //   stage          the first three Duplicants (by name): A+B partners, B+C friends, A+C rivals, C's print day today
 //   sleep          A and B on an all-sleep schedule in the room's beds until both sleep; checks "Slept beside my partner"
 //   wake           their schedules back
-//   bio:<i>        select Duplicant i (by name), open the Bio tab, scroll to the Relationships section
+//   bio:<i>        select Duplicant i (by name), open the Bio tab, scroll to the social section
 //   status:<i>     select Duplicant i, open the Status tab (effects), scroll down
-//   tips           the tooltips of the shown Relationships rows (hover cards need a real mouse)
+//   tips           the tooltips of the shown social rows (hover cards need a real mouse)
 //   log            open the social log
 //   rooms          room overlay over the lab
 //   close          close dialogs, deselect, overlay off
 //   run:<s>        run <s> game seconds
 //   oldsave        after loading a save made with Shared Quarters (TestLab.Load DupeLife_OldSQ, made by the old build with
-//                  "find;carve;room;stage;sleep;save:DupeLife_OldSQ"): the lab room is a Luxury Barracks, the ties are kept
+//                  "find;carve;room;stage;sleep;save:DupeLife_OldSQ"): the lab room is a Luxury Barracks, the ties are kept,
+//                  and the effects saved under the old GravitasRel_ ids are gone (unknown effect ids are skipped on load)
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -32,19 +33,19 @@ using static OniTests.TestLab;
 
 namespace OniTests
 {
-    public static class RelationshipsLab
+    public static class DupeLifeLab
     {
         private const int LabW = 14, LabH = 7;
         private static readonly int[][] Interiors = { new[] { 1, 1, 12, 5 } };
         private static int labX, labY, labWorld = -1;
-        private static string LabFile => Path.Combine(Kit.StateDir, "relationships-lab.txt");
+        private static string LabFile => Path.Combine(Kit.StateDir, "dupelife-lab.txt");
         private static readonly Dictionary<string, GameObject> objs = new Dictionary<string, GameObject>();
         private static Schedule testSchedule;
         private static readonly Dictionary<MinionIdentity, Schedule> oldSchedules = new Dictionary<MinionIdentity, Schedule>();
 
         public static IEnumerator Run(string arg, StringBuilder o)
         {
-            Report r = new Report("Relationships " + arg, o);
+            Report r = new Report("Dupe Life lab " + arg, o);
             LoadLab();
             foreach (string raw in arg.Split(';'))
             {
@@ -278,6 +279,11 @@ namespace OniTests
             SocialLedger l = SocialLedger.Instance;
             PairData ab = l?.Find(SocialLedger.IdOf(d[0]), SocialLedger.IdOf(d[1]));
             r.Check(ab != null && ab.Tie == Tie.Partner, "the saved partners are still partners", ab?.Tie.ToString() ?? "no pair");
+            foreach (MinionIdentity m in d)
+            {
+                string old = string.Join(", ", m.GetComponent<Effects>().effects.Select(x => x.effect.Id).Where(id => id.StartsWith("GravitasRel_")).ToArray());
+                r.Check(old.Length == 0, m.GetProperName() + " has no effect under an old id", old);
+            }
             Report(o);
         }
 
@@ -324,7 +330,7 @@ namespace OniTests
             objs["BED1"].GetComponent<Assignable>().Assign(a);
             objs["BED2"].GetComponent<Assignable>().Assign(b);
             // The default groups (their segments make the 24 blocks), then every block to Sleep.
-            testSchedule = ScheduleManager.Instance.AddSchedule(Db.Get().ScheduleGroups.allGroups, "RelationshipsLab");
+            testSchedule = ScheduleManager.Instance.AddSchedule(Db.Get().ScheduleGroups.allGroups, "DupeLifeLab");
             for (int i = 0; i < testSchedule.GetBlocks().Count; i++) testSchedule.SetBlockGroup(i, Db.Get().ScheduleGroups.Sleep);
             foreach (MinionIdentity m in new[] { a, b })
             {
@@ -371,7 +377,7 @@ namespace OniTests
             List<string> texts = Kit.Texts(panel.gameObject);
             int at = texts.FindIndex(t => t == Text_SectionTitle());
             o.Append("  bio texts after the section: ").Append(at < 0 ? "section not found" : string.Join(" | ", texts.Skip(at).Take(8))).Append('\n');
-            r.Check(at >= 0, "Relationships section in the Bio tab");
+            r.Check(at >= 0, "social section in the Bio tab");
             foreach (UnityEngine.UI.ScrollRect sr in DetailsScreen.Instance.GetComponentsInChildren<UnityEngine.UI.ScrollRect>())
             {
                 sr.verticalNormalizedPosition = 0f;

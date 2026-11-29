@@ -6,14 +6,14 @@ namespace DupeLife.Social
     /// when a save loads without the mod.</summary>
     internal static class SocialEffects
     {
-        public const string Company = "GravitasRel_Company";
-        public const string PartnerCompany = "GravitasRel_PartnerCompany";
-        public const string Friction = "GravitasRel_Friction";
-        public const string SleptTogether = "GravitasRel_SleptTogether";
-        public const string Missing = "GravitasRel_Missing";
-        public const string Grieving = "GravitasRel_Grieving";
-        public const string Bereaved = "GravitasRel_Bereaved";
-        public const string PrintDay = "GravitasRel_PrintDay";
+        public const string Company = "DupeLife_Company";
+        public const string PartnerCompany = "DupeLife_PartnerCompany";
+        public const string Friction = "DupeLife_Friction";
+        public const string SleptTogether = "DupeLife_SleptTogether";
+        public const string Missing = "DupeLife_Missing";
+        public const string Grieving = "DupeLife_Grieving";
+        public const string Bereaved = "DupeLife_Bereaved";
+        public const string PrintDay = "DupeLife_PrintDay";
 
         public static void Register()
         {

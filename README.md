@@ -49,7 +49,7 @@ repository's root. `oniprobe.json` names the mod and its test saves (the Gravita
 <toolbox>\harness\oniprobe.ps1 stop -Background -Instance dupelife
 ```
 
-Each test lists its steps in its header comment (`tests/RelationshipsLab.cs`, `tests/SharedBedTest.cs`, `tests/AffinityTest.cs`,
+Each test lists its steps in its header comment (`tests/DupeLifeLab.cs`, `tests/SharedBedTest.cs`, `tests/AffinityTest.cs`,
 `tests/TabsTest.cs`). Full harness reference: `<toolbox>\harness\README.md`.
 
 ## Save safety
