@@ -75,7 +75,8 @@ namespace DupeLife.Places
                 {
                     ownable.Assign(owner);
                 }
-                ownable.OnAssign += Bed.RememberSideBOwner;
+                ownable.OnAssign += Bed.OnSideBAssigned;
+                Bed.RefreshPillow();
                 Operational operational = GetComponent<Operational>();
                 Operational bedOperational = Bed.GetComponent<Operational>();
                 operational.SetFlag(BedOperational, bedOperational == null || bedOperational.IsOperational);

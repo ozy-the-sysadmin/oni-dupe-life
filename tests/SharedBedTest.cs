@@ -12,6 +12,8 @@
 //   wake           their schedules back
 //   save:<name>    pause and save to ToolkitTest\<name>.sav; the bed's cell and both names go to the state folder
 //   restored       after loading that save: side B's owner and side A's owner are back
+//   pillow         second pillow shown while side B is owned, gone when it is not; side B's icon is the bed's
+//   skin:<id>      apply a Comfy Bed skin (BuildingFacade id, "default" for none) and report whether a second pillow shows
 //   disable        disable the bed: side B stops being operational and B leaves it; enable it again
 //   deconstruct    destroy the bed: side B is gone and B owns no bed
 using System;
@@ -59,6 +61,8 @@ namespace ToolkitTests
                         case "wake": Wake(); break;
                         case "save": Save(p[1], o, r); break;
                         case "restored": Restored(o, r); break;
+                        case "pillow": e = Pillow(o, r); break;
+                        case "skin": e = Skin(p[1], o, r); break;
                         case "disable": e = Disable(o, r); break;
                         case "deconstruct": e = Deconstruct(o, r); break;
                         default: r.Check(false, "known step " + p[0]); break;
@@ -284,6 +288,39 @@ namespace ToolkitTests
             r.Check(shared.SideB.IsAssignedTo(b), "side B's owner restored", "want " + b.GetProperName());
             r.Check(b.GetSoleOwner().GetAssignable(Db.Get().AssignableSlots.Bed) == shared.SideB, "B's bed slot holds side B again");
             r.Check(bed.GetComponent<Assignable>().IsAssignedTo(a), "side A's owner kept", "want " + a.GetProperName());
+        }
+
+        private static bool HasPillow() => bed.GetComponent<SharedBedPillow>().pillow != null;
+
+        private static IEnumerator Pillow(StringBuilder o, Report r)
+        {
+            if (!r.Require(bed != null && b != null, "bed and B found")) yield break;
+            Ownable sideB = bed.GetComponent<SharedBed>().SideB;
+            r.Check(HasPillow(), "second pillow shown while side B is owned");
+            sideB.Unassign();
+            yield return Kit.Frames(3);
+            r.Check(!HasPillow(), "no second pillow once side B is free");
+            sideB.Assign(b);
+            yield return Kit.Frames(3);
+            r.Check(HasPillow(), "second pillow back when side B is owned again");
+            Tuple<Sprite, Color> icon = Def.GetUISprite(sideB.gameObject);
+            Tuple<Sprite, Color> bedIcon = Def.GetUISprite(bed);
+            r.Check(icon.first != null && icon.first == bedIcon.first, "side B's icon is the bed's", icon.first == null ? "none" : icon.first.name);
+        }
+
+        private static IEnumerator Skin(string id, StringBuilder o, Report r)
+        {
+            if (!r.Require(bed != null, "bed found")) yield break;
+            BuildingFacade facade = bed.GetComponent<BuildingFacade>();
+            if (id == "default") facade.ApplyDefaultFacade();
+            else facade.ApplyBuildingFacade(Db.GetBuildingFacades().Get(id));
+            yield return Kit.Frames(5);
+            o.Append("  skin ").Append(id).Append(": ").Append(bed.GetComponent<KBatchedAnimController>().AnimFiles[0].name)
+                .Append(HasPillow() ? ", second pillow shown" : ", no second pillow").Append('\n');
+            SharedBedPillow p = bed.GetComponent<SharedBedPillow>();
+            if (p.pillow != null)
+                r.Check(p.pillow.AnimFiles[0] == bed.GetComponent<KBatchedAnimController>().AnimFiles[0], "the pillow uses the skin's kanim");
+            yield return View();
         }
 
         private static IEnumerator Disable(StringBuilder o, Report r)
