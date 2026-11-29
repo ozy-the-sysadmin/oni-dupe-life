@@ -69,8 +69,10 @@ namespace DupeLife.Places
                 Ownable ownable = GetComponent<Ownable>();
                 GetComponent<KSelectable>().SetName(string.Format(Text.SharedBedSideName, Bed.GetProperName()));
                 GetComponent<Bed>().effects = Bed.GetComponent<Bed>().effects;
-                ownable.AddAssignPrecondition(SharedBed.MaySleepOnSideB);
+                SharedBed bed = Bed;
+                ownable.AddAssignPrecondition(bed.MaySleepOnSideB);
                 ownable.AddAutoassignPrecondition(_ => false);
+                ownable.customAssignablesUITooltipFunc = bed.SideBTooltip;
                 MinionAssignablesProxy owner = Bed.SavedSideBOwner;
                 if (owner != null)
                 {

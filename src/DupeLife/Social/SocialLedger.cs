@@ -299,6 +299,28 @@ namespace DupeLife.Social
             return false;
         }
 
+        private readonly Dictionary<int, int> partners = new Dictionary<int, int>();
+        private int partnersVersion = -1;
+
+        /// <summary>The InstanceID of <paramref name="id"/>'s partner, or 0. Rebuilt only when a tie changed.</summary>
+        public int PartnerOf(int id)
+        {
+            if (partnersVersion != PairData.TieVersion)
+            {
+                partnersVersion = PairData.TieVersion;
+                partners.Clear();
+                foreach (PairData p in pairs)
+                {
+                    if (p.Tie == Tie.Partner)
+                    {
+                        partners[p.A] = p.B;
+                        partners[p.B] = p.A;
+                    }
+                }
+            }
+            return partners.TryGetValue(id, out int other) ? other : 0;
+        }
+
         /// <summary>Neither of the pair holds <paramref name="tie"/> with anyone (one partner and one best friend each).</summary>
         private bool Free(PairData p, Tie tie) => !Has(p.A, tie) && !Has(p.B, tie);
 

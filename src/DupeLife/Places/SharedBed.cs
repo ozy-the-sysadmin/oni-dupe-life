@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using DupeLife.Core;
+using DupeLife.Social;
 using HarmonyLib;
 using KSerialization;
 using UnityEngine;
@@ -12,9 +13,14 @@ namespace DupeLife.Places
     /// (<see cref="SharedBedSideConfig"/>) at the bed's position with its own Ownable, Sleepable and Bed. Side B's
     /// owner is saved here, so a save loads without the mod: the game skips this unknown component and the bed is
     /// vanilla. Rooms only see the building, so a room with one shared Comfy Bed stays a Private Bedroom for both.
+    ///
+    /// Side B belongs to side A's owner's partner only (<see cref="MaySleepOnSideB"/>). When that stops being true (the
+    /// partnership ended, side A changed owner) the sleepers are sorted out once side B's sleeper is up: a side B sleeper
+    /// whose side A is now free moves over to it, otherwise side B is freed. No notification: the Life tab shows the bed.
+    /// Auto-assignment never puts anyone on side B, and never gives side A to anyone but side B's sleeper's partner.
     /// </summary>
     [SerializationConfig(MemberSerialization.OptIn)]
-    public sealed class SharedBed : KMonoBehaviour
+    public sealed class SharedBed : KMonoBehaviour, ISim1000ms
     {
         /// <summary>Side B's sleeper lies a little higher, and is drawn behind A, so their legs tuck behind A's.</summary>
         private const float SideBLift = 0.04f;
@@ -47,7 +53,13 @@ namespace DupeLife.Places
 
         [Serialize] private Ref<MinionAssignablesProxy> sideBOwner = new Ref<MinionAssignablesProxy>();
 
+        private Ownable sideA;
         private Ownable sideB;
+        private Sleepable sideBSleepable;
+        private DefragmentationZone sideBZone;
+
+        /// <summary>The <see cref="PairData.TieVersion"/> the two sleepers were last checked against (-1: check again).</summary>
+        private int checkedVersion = -1;
 
         /// <summary>True while someone owns side B; side A then lies on its own half.</summary>
         public bool IsShared => sideB != null && sideB.IsAssigned();
@@ -91,10 +103,77 @@ namespace DupeLife.Places
                 "Def.GetUISprite", typeof(SharedBed), prefix: nameof(GetUISprite_Prefix));
         }
 
-        /// <summary>
-        /// Who may take side B. Every Duplicant for now; the partner rule goes here.
-        /// </summary>
-        public static bool MaySleepOnSideB(MinionAssignablesProxy proxy) => proxy != null;
+        /// <summary>Who may take side B: the partner of side A's owner. Nobody while side A has no owner.</summary>
+        public bool MaySleepOnSideB(MinionAssignablesProxy proxy)
+        {
+            SocialLedger ledger = SocialLedger.Instance;
+            int owner = OwnerId(sideA);
+            int id = IdOf(proxy);
+            return ledger != null && owner != 0 && id != 0 && ledger.PartnerOf(owner) == id;
+        }
+
+        /// <summary>Auto-assignment gives side A, while side B is owned, only to side B's sleeper's partner.</summary>
+        private bool MayAutoTakeSideA(MinionAssignablesProxy proxy)
+        {
+            if (!IsShared)
+            {
+                return true;
+            }
+            SocialLedger ledger = SocialLedger.Instance;
+            int id = IdOf(proxy);
+            return ledger != null && id != 0 && ledger.PartnerOf(OwnerId(sideB)) == id;
+        }
+
+        /// <summary>Side A's owner has a partner: the "Second sleeper" button is worth showing.</summary>
+        public bool FirstSleeperHasPartner
+        {
+            get
+            {
+                SocialLedger ledger = SocialLedger.Instance;
+                int owner = OwnerId(sideA);
+                return ledger != null && owner != 0 && ledger.PartnerOf(owner) != 0;
+            }
+        }
+
+        /// <summary>Why a Duplicant may or may not take side B, for the assign screen's rows.</summary>
+        internal string SideBTooltip(Assignables owner)
+        {
+            MinionAssignablesProxy proxy = owner != null ? owner.GetComponent<MinionAssignablesProxy>() : null;
+            if (proxy == null || sideB == null)
+            {
+                return "";
+            }
+            string name = proxy.GetProperName();
+            if (sideB.assignee == (IAssignableIdentity)proxy)
+            {
+                return string.Format(STRINGS.UI.UISIDESCREENS.ASSIGNABLESIDESCREEN.UNASSIGN_TOOLTIP, name);
+            }
+            if (sideB.CanAssignTo(proxy))
+            {
+                return string.Format(STRINGS.UI.UISIDESCREENS.ASSIGNABLESIDESCREEN.ASSIGN_TO_TOOLTIP, name);
+            }
+            if (MaySleepOnSideB(proxy))
+            {
+                return string.Format(STRINGS.UI.UISIDESCREENS.ASSIGNABLESIDESCREEN.DISABLED_TOOLTIP, name);
+            }
+            if (!sideA.IsAssigned())
+            {
+                return Text.SharedBedNoFirstSleeper;
+            }
+            if (sideA.assignee == (IAssignableIdentity)proxy)
+            {
+                return string.Format(Text.SharedBedIsFirstSleeper, name);
+            }
+            return string.Format(Text.SharedBedNotPartner, name, sideA.assignee.GetProperName());
+        }
+
+        private static int IdOf(MinionAssignablesProxy proxy)
+        {
+            GameObject target = proxy != null ? proxy.GetTargetGameObject() : null;
+            return target != null && target.TryGetComponent(out KPrefabID id) ? id.InstanceID : 0;
+        }
+
+        private static int OwnerId(Ownable side) => side != null ? IdOf(side.assignee as MinionAssignablesProxy) : 0;
 
         protected override void OnSpawn()
         {
@@ -105,14 +184,68 @@ namespace DupeLife.Places
                 return;
             }
             Subscribe((int)GameHashes.RefreshUserMenu, OnRefreshUserMenuDelegate, this);
+            sideA = GetComponent<Ownable>();
+            sideA.AddAutoassignPrecondition(MayAutoTakeSideA);
+            sideA.OnAssign += OnSideAAssigned;
             GameObject go = Util.KInstantiate(Assets.GetPrefab(SharedBedSideConfig.Id), transform.GetPosition());
             go.GetComponent<SharedBedSide>().Bed = this;
             sideB = go.GetComponent<Ownable>();
+            sideBSleepable = go.GetComponent<Sleepable>();
+            sideBZone = go.GetComponent<DefragmentationZone>();
             go.SetActive(true);
+        }
+
+        /// <summary>
+        /// Once a second, and only when a tie or an owner changed since the last check: a side B sleeper who may no longer
+        /// share is moved to a free side A or loses side B, never while lying on side B. Ties are frozen while the Social
+        /// option is off, so nothing is checked then.
+        /// </summary>
+        public void Sim1000ms(float dt)
+        {
+            if (sideB == null || checkedVersion == PairData.TieVersion || !SocialLedger.Running || SocialLedger.Instance == null)
+            {
+                return;
+            }
+            try
+            {
+                if (sideBSleepable.worker != null || (sideBZone != null && sideBZone.worker != null))
+                {
+                    return;
+                }
+                checkedVersion = PairData.TieVersion;
+                MinionAssignablesProxy sleeper = sideB.assignee as MinionAssignablesProxy;
+                if (sleeper == null || MaySleepOnSideB(sleeper))
+                {
+                    return;
+                }
+                if (!sideA.IsAssigned())
+                {
+                    // Assigning side A takes side B from the sleeper first (one bed each).
+                    sideA.Assign(sleeper);
+                }
+                if (sideB.IsAssigned())
+                {
+                    sideB.Unassign();
+                }
+            }
+            catch (Exception e)
+            {
+                Log.WarnOnce("SharedBed.Check", e);
+            }
+        }
+
+        private void OnSideAAssigned(IAssignableIdentity owner)
+        {
+            checkedVersion = -1;
+            Game.Instance.userMenu.Refresh(gameObject);
         }
 
         protected override void OnCleanUp()
         {
+            if (sideA != null)
+            {
+                sideA.OnAssign -= OnSideAAssigned;
+            }
             if (sideB != null)
             {
                 sideB.OnAssign -= OnSideBAssigned;
@@ -128,6 +261,7 @@ namespace DupeLife.Places
         internal void OnSideBAssigned(IAssignableIdentity owner)
         {
             sideBOwner.Set(owner as MinionAssignablesProxy);
+            checkedVersion = -1;
             RefreshPillow();
         }
 
@@ -136,7 +270,7 @@ namespace DupeLife.Places
 
         private void OnRefreshUserMenu()
         {
-            if (sideB == null)
+            if (sideB == null || (!IsShared && !FirstSleeperHasPartner))
             {
                 return;
             }

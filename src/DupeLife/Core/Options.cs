@@ -25,7 +25,7 @@ namespace DupeLife.Core
         /// <summary>The Life tab in a Duplicant's details panel.</summary>
         [JsonProperty] public bool LifeTab { get; set; } = true;
 
-        /// <summary>A second sleep spot on every Comfy Bed (changes the bed's prefab).</summary>
+        /// <summary>A second sleep spot on every Comfy Bed, for the first sleeper's partner (changes the bed's prefab). Partners come from <see cref="Social"/>.</summary>
         [JsonProperty] public bool SharedBed { get; set; } = true;
 
         /// <summary>Friends and partners prefer to relax and eat near each other, rivals apart. Needs <see cref="Social"/>.</summary>

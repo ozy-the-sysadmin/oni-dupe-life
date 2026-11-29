@@ -6,9 +6,20 @@
 // Steps (';'-separated):
 //   setup          carve a sealed 10x7 lab near the colony (a site holding world-gen objects is skipped), one Comfy
 //                  Bed and two crown mouldings: a Private Bedroom
-//   sleep          two Duplicants (first two non-Bionic by name): A owns the bed, B its second side; an all-sleep
-//                  schedule until both sleep; checks both sleep on that bed at once, on opposite halves, and both get
-//                  the Private Bedroom effects
+//   sleep          two Duplicants (first two non-Bionic by name) made partners: A owns the bed, B its second side; an
+//                  all-sleep schedule until both sleep; checks both sleep on that bed at once, on opposite halves, both
+//                  get the Private Bedroom effects (vanilla, nothing more) and "slept beside my partner" is in their day
+//   gate           side B only for A's partner: a third Duplicant C is refused (with the reason in the assign screen's
+//                  tooltip), never auto-assigned, side A not auto-assigned to C while B is owned; the "Second sleeper"
+//                  button shows only while A has a partner (or side B is owned); with no owner on side A nobody may
+//                  take side B; ends with A on the bed and B on side B, both awake
+//   assignview     selects side B through the "Second sleeper" button: the assign screen lists B as eligible and every
+//                  other Duplicant greyed out ("Ineligible"); left open for a screenshot
+//   ending         (after sleep, in its own run: sleep can take minutes) partnership ends while B is awake: side B freed within seconds; while B sleeps on side B: kept until
+//                  B is up, then freed; side A's owner freed: B moves over to side A; side A given to a non-partner:
+//                  side B freed; ends as after gate
+//   bionic         a Bionic Duplicant (one in the save, else one printed into the lab) made A's partner and given side B:
+//                  defragments on side B at side B's spot, facing left; then back to no tie and no bed
 //   view           camera on the bed, close zoom (then `oniprobe.ps1 send screenshot`)
 //   wake           their schedules back
 //   save:<name>    pause and save to ToolkitTest\<name>.sav; the bed's cell and both names go to the state folder
@@ -23,7 +34,9 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using DupeLife.Life;
 using DupeLife.Places;
+using DupeLife.Social;
 using Klei.AI;
 using UnityEngine;
 using static OniTests.TestLab;
@@ -66,6 +79,10 @@ namespace OniTests
                         case "skin": e = Skin(p[1], o, r); break;
                         case "disable": e = Disable(o, r); break;
                         case "deconstruct": e = Deconstruct(o, r); break;
+                        case "gate": e = Gate(o, r); break;
+                        case "assignview": e = AssignView(o, r); break;
+                        case "ending": e = Ending(o, r); break;
+                        case "bionic": e = Bionic(o, r); break;
                         default: r.Check(false, "known step " + p[0]); break;
                     }
                 }
@@ -203,13 +220,15 @@ namespace OniTests
             b = d[1];
             WriteState();
             SharedBed shared = bed.GetComponent<SharedBed>();
-            bed.GetComponent<Assignable>().Assign(a);
-            shared.SideB.Assign(b);
+            SetTie(a, b, Tie.Partner);
+            Reassign(bed.GetComponent<Ownable>(), a);
+            Reassign(shared.SideB, b);
             r.Check(bed.GetComponent<Assignable>().IsAssignedTo(a), "A owns the bed", a.GetProperName());
             r.Check(shared.SideB.IsAssignedTo(b), "B owns side B", b.GetProperName());
             r.Check(a.GetSoleOwner().GetAssignable(Db.Get().AssignableSlots.Bed) == bed.GetComponent<Assignable>(), "A's bed slot holds the bed");
             r.Check(b.GetSoleOwner().GetAssignable(Db.Get().AssignableSlots.Bed) == shared.SideB, "B's bed slot holds side B");
 
+            Wake();
             testSchedule = ScheduleManager.Instance.AddSchedule(Db.Get().ScheduleGroups.allGroups, "SharedBedTest");
             for (int i = 0; i < testSchedule.GetBlocks().Count; i++) testSchedule.SetBlockGroup(i, Db.Get().ScheduleGroups.Sleep);
             foreach (MinionIdentity m in new[] { a, b })
@@ -249,7 +268,255 @@ namespace OniTests
                 r.Check(fx.HasEffect("RoomPrivateBedroom"), who + " has the Private Bedroom effect");
                 r.Check(fx.HasEffect("BedroomStamina"), who + " has the Private Bedroom stamina effect");
                 r.Check(fx.HasEffect("LuxuryBedStamina"), who + " has the Comfy Bed stamina effect");
+                r.Check(!fx.effects.Any(x => x.effect.Id.StartsWith("DupeLife")),
+                    who + " has no Dupe Life effect (nothing added to morale)");
+                LifeRecord rec = LifeRecord.Of(m);
+                if (LifeRecord.Running && rec != null)
+                    r.Check(rec.Met(LifeEvent.SleptBesidePartner), who + "'s day has \"slept beside my partner\" (Company)");
             }
+        }
+
+        // ---- Partners only ----
+
+        private static void SetTie(MinionIdentity x, MinionIdentity y, Tie tie)
+        {
+            SocialLedger l = SocialLedger.Instance;
+            l.AddMoment(x, y, MomentKind.SharedBreak);
+            PairData p = l.Find(SocialLedger.IdOf(x), SocialLedger.IdOf(y));
+            // Any partner either of them has elsewhere ends first (one partner each).
+            if (tie == Tie.Partner)
+                foreach (PairData other in l.Pairs)
+                    if (other != p && other.Tie == Tie.Partner && (other.Involves(p.A) || other.Involves(p.B))) Hold(other, Tie.Friend);
+            Hold(p, tie);
+        }
+
+        /// <summary>Sets the tie and a bond where it holds, so the ledger's own update keeps it during the test.</summary>
+        private static void Hold(PairData p, Tie tie)
+        {
+            p.Tie = tie;
+            float bond = tie == Tie.Partner ? 80f : tie == Tie.Friend ? 40f : tie == Tie.Rival ? -55f : 0f;
+            p.Bond = bond;
+            p.Mood = 0f;
+            p.Memories.Clear();
+            p.Memories.Add(new MemoryData { KindValue = (int)MomentKind.SharedBreak, Value = bond - p.Compatibility * Tuning.CompatibilityWeight, Start = SocialLedger.Now });
+        }
+
+        private static MinionAssignablesProxy Proxy(MinionIdentity m) => m.assignableProxy.Get();
+
+        private static MinionIdentity Third() => Sleepers().FirstOrDefault(m => m != a && m != b);
+
+        private static bool MenuHasSecondSleeper()
+        {
+            List<KeyValuePair<KIconButtonMenu.ButtonInfo, float>> buttons = Game.Instance.userMenu.buttons;
+            buttons.Clear();
+            bed.Trigger((int)GameHashes.RefreshUserMenu);
+            bool found = buttons.Any(x => x.Key.text == DupeLife.Text.SharedBedSecondSleeper);
+            buttons.Clear();
+            return found;
+        }
+
+        private static IEnumerator Gate(StringBuilder o, Report r)
+        {
+            MinionIdentity c = Third();
+            if (!r.Require(bed != null && a != null && b != null && c != null, "bed, A, B and a third Duplicant C")) yield break;
+            SharedBed shared = bed.GetComponent<SharedBed>();
+            Ownable sideA = bed.GetComponent<Ownable>(), sideB = shared.SideB;
+            o.Append("  C = ").Append(c.GetProperName()).Append('\n');
+            Wake();
+            SetTie(a, b, Tie.Partner);
+            SetTie(a, c, Tie.None);
+            SetTie(b, c, Tie.None);
+            sideA.Assign(a);
+            sideB.Assign(b);
+            yield return RunFor(2f);
+            r.Check(sideB.IsAssignedTo(b), "partner B keeps side B");
+            r.Check(shared.MaySleepOnSideB(Proxy(b)), "B may sleep on side B");
+            r.Check(!sideB.CanAssignTo(Proxy(c)), "C may not take side B");
+            string tip = shared.SideBTooltip(Proxy(c).GetComponent<Ownables>());
+            o.Append("  C's tooltip: ").Append(tip).Append('\n');
+            r.Check(tip.Contains(c.GetProperName()) && tip.Contains(a.GetProperName()), "C's row says why (names C and A)", tip);
+            r.Check(!sideB.CanAutoAssignTo(Proxy(b)), "side B is never auto-assigned, even to the partner");
+            r.Check(!sideA.CanAutoAssignTo(Proxy(c)), "side A not auto-assigned to C while B owns side B");
+            r.Check(MenuHasSecondSleeper(), "Second sleeper button shown (A has a partner)");
+            sideB.Assign(c);
+            r.Check(sideB.IsAssignedTo(b), "assigning C does nothing");
+
+            SetTie(a, b, Tie.Friend);
+            yield return RunFor(2f);
+            r.Check(!sideB.IsAssigned(), "B, now only a friend and awake, loses side B within 2 s");
+            r.Check(!MenuHasSecondSleeper(), "no Second sleeper button while A has no partner");
+            r.Check(!sideB.CanAssignTo(Proxy(b)), "B may not take side B as a friend");
+            SetTie(a, b, Tie.Partner);
+            sideA.Unassign();
+            r.Check(!sideB.CanAssignTo(Proxy(b)), "nobody may take side B while side A has no owner");
+            r.Check(!MenuHasSecondSleeper(), "no Second sleeper button while side A has no owner");
+            string tipNone = shared.SideBTooltip(Proxy(b).GetComponent<Ownables>());
+            r.Check(!string.IsNullOrEmpty(tipNone), "the row says to assign the first sleeper first", tipNone);
+            sideA.Assign(a);
+            sideB.Assign(b);
+            yield return RunFor(2f);
+            r.Check(sideA.IsAssignedTo(a) && sideB.IsAssignedTo(b), "A on side A and B on side B again");
+            r.Check(MenuHasSecondSleeper(), "Second sleeper button back");
+        }
+
+        private static IEnumerator AssignView(StringBuilder o, Report r)
+        {
+            if (!r.Require(bed != null && a != null && b != null, "bed, A and B")) yield break;
+            Ownable sideB = bed.GetComponent<SharedBed>().SideB;
+            Kit.Select(bed);
+            yield return Kit.Frames(5);
+            List<KeyValuePair<KIconButtonMenu.ButtonInfo, float>> buttons = Game.Instance.userMenu.buttons;
+            buttons.Clear();
+            bed.Trigger((int)GameHashes.RefreshUserMenu);
+            KIconButtonMenu.ButtonInfo button = buttons.Select(x => x.Key).FirstOrDefault(x => x.text == DupeLife.Text.SharedBedSecondSleeper);
+            buttons.Clear();
+            if (!r.Require(button != null, "Second sleeper button")) yield break;
+            button.onClick();
+            yield return Kit.Frames(10);
+            r.Check(Kit.Selected == sideB.gameObject, "side B selected");
+            AssignableSideScreen screen = Kit.SideScreen<AssignableSideScreen>();
+            if (!r.Require(screen != null && screen.targetAssignable == sideB, "the assign screen shows side B")) yield break;
+            int eligible = 0, greyed = 0;
+            foreach (KeyValuePair<IAssignableIdentity, AssignableSideScreenRow> kv in screen.identityRowMap)
+            {
+                AssignableSideScreenRow.AssignableState state = kv.Value.currentState;
+                o.Append("  row ").Append(kv.Key.GetProperName()).Append(": ").Append(state).Append('\n');
+                if (state == AssignableSideScreenRow.AssignableState.Disabled) greyed++; else eligible++;
+                if (kv.Key == (IAssignableIdentity)Proxy(b))
+                    r.Check(state == AssignableSideScreenRow.AssignableState.Selected, "B's row is the assigned one");
+                else
+                    r.Check(state == AssignableSideScreenRow.AssignableState.Disabled, kv.Key.GetProperName() + "'s row greyed out");
+            }
+            r.Equal(1, eligible, "one eligible row");
+            Transform first = screen.rowGroup.transform.childCount > 0 ? screen.rowGroup.transform.GetChild(0) : null;
+            r.Check(first != null && first.GetComponent<AssignableSideScreenRow>().targetIdentity == (IAssignableIdentity)Proxy(b), "B's row listed first");
+            Vector3 c = Grid.CellToPosCCC(L(4, 2), Grid.SceneLayer.Move);
+            CameraController.Instance.SnapTo(new Vector3(c.x + 0.5f, c.y, CameraController.Instance.transform.position.z), 5f);
+            yield return Kit.RealSeconds(1f);
+        }
+
+        private static bool OnSideB(MinionIdentity m, SharedBed shared)
+        {
+            Workable w = m.GetComponent<WorkerBase>().GetWorkable();
+            return w != null && w.gameObject == shared.SideB.gameObject;
+        }
+
+        /// <summary>Gives a bed to someone else the way the assign screen does: unassign, then assign.</summary>
+        private static void Reassign(Ownable side, MinionIdentity m)
+        {
+            side.Unassign();
+            side.Assign(m);
+        }
+
+        private static IEnumerator Ending(StringBuilder o, Report r)
+        {
+            MinionIdentity c = Third();
+            if (!r.Require(bed != null && a != null && b != null && c != null, "bed, A, B and C")) yield break;
+            SharedBed shared = bed.GetComponent<SharedBed>();
+            Ownable sideA = bed.GetComponent<Ownable>(), sideB = shared.SideB;
+            o.Append("  -- ends while B sleeps\n");
+            testSchedule ??= ScheduleManager.Instance.GetSchedules().FirstOrDefault(x => x.name == "SharedBedTest");
+            bool[] ok = new bool[1];
+            yield return RunUntil(() => OnSideB(b, shared), 30f, ok, null, 3);
+            if (!r.Require(ok[0] && testSchedule != null, "B asleep on side B (run the sleep step first)", Doing(b))) yield break;
+            SetTie(a, b, Tie.Friend);
+            yield return RunFor(5f);
+            r.Check(sideB.IsAssignedTo(b) && OnSideB(b, shared), "B keeps side B while asleep on it", Doing(b));
+            for (int i = 0; i < testSchedule.GetBlocks().Count; i++) testSchedule.SetBlockGroup(i, Db.Get().ScheduleGroups.Worktime);
+            foreach (MinionIdentity m in new[] { a, b }) m.GetAmounts().Get(Db.Get().Amounts.Stamina).SetValue(100f);
+            yield return RunUntil(() => !OnSideB(b, shared), 60f, ok);
+            r.Check(ok[0], "B gets up when the schedule says work", Doing(b));
+            yield return RunFor(2f);
+            r.Check(!sideB.IsAssigned(), "side B freed once B is up");
+            r.Check(sideA.IsAssignedTo(a), "A keeps side A");
+            // The rest runs awake, on the all-work test schedule.
+
+            o.Append("  -- side A freed\n");
+            SetTie(a, b, Tie.Partner);
+            sideB.Assign(b);
+            yield return RunFor(1f);
+            sideA.Unassign();
+            yield return RunFor(2f);
+            r.Check(sideA.IsAssignedTo(b) && !sideB.IsAssigned(), "B moves over to side A", sideA.assignee?.GetProperName() ?? "none");
+
+            o.Append("  -- side A to a non-partner\n");
+            Reassign(sideA, a);
+            sideB.Assign(b);
+            yield return RunFor(1f);
+            r.Check(sideB.IsAssignedTo(b), "B on side B again", "A=" + (sideA.assignee?.GetProperName() ?? "none") + " B=" + (sideB.assignee?.GetProperName() ?? "none")
+                + " may=" + shared.MaySleepOnSideB(Proxy(b)) + " can=" + sideB.CanAssignTo(Proxy(b)));
+            Reassign(sideA, c);
+            yield return RunFor(2f);
+            r.Check(sideA.IsAssignedTo(c) && !sideB.IsAssigned(), "side A given to C: B loses side B");
+            r.Check(b.GetSoleOwner().GetAssignable(Db.Get().AssignableSlots.Bed) != sideB, "B's bed slot no longer holds side B");
+
+            Reassign(sideA, a);
+            sideB.Assign(b);
+            yield return RunFor(1f);
+            r.Check(sideA.IsAssignedTo(a) && sideB.IsAssignedTo(b), "A and B back");
+            Wake();
+        }
+
+        private static IEnumerator Bionic(StringBuilder o, Report r)
+        {
+            if (!r.Require(bed != null && a != null, "bed and A")) yield break;
+            if (!DlcManager.IsContentSubscribed(DlcManager.DLC3_ID))
+            {
+                o.Append("  Bionic Booster Pack not active: nothing to check\n");
+                yield break;
+            }
+            MinionIdentity bionic = Kit.Dupes().Where(m => m.HasTag(GameTags.Minions.Models.Bionic)).OrderBy(m => m.GetProperName()).FirstOrDefault();
+            if (bionic == null)
+            {
+                // None in the save: print one into the lab, as the Printing Pod would.
+                GameObject printed = new MinionStartingStats(GameTags.Minions.Models.Bionic, false).Deliver(Grid.CellToPosCBC(L(7, 1), Grid.SceneLayer.Move));
+                yield return RunFor(8f);
+                bionic = printed != null ? printed.GetComponent<MinionIdentity>() : null;
+                o.Append("  printed a Bionic Duplicant\n");
+            }
+            if (!r.Require(bionic != null, "a Bionic Duplicant")) yield break;
+            o.Append("  Bionic: ").Append(bionic.GetProperName()).Append('\n');
+            SharedBed shared = bed.GetComponent<SharedBed>();
+            Ownable sideA = bed.GetComponent<Ownable>(), sideB = shared.SideB;
+            Wake();
+            SetTie(a, bionic, Tie.Partner);
+            sideA.Assign(a);
+            sideB.Assign(bionic);
+            r.Check(sideB.IsAssignedTo(bionic), "the Bionic partner owns side B");
+            DefragmentationZone zone = sideB.GetComponent<DefragmentationZone>();
+            r.Check(zone != null, "side B has a defragmentation spot");
+            testSchedule = ScheduleManager.Instance.AddSchedule(Db.Get().ScheduleGroups.allGroups, "SharedBedTest");
+            for (int i = 0; i < testSchedule.GetBlocks().Count; i++) testSchedule.SetBlockGroup(i, Db.Get().ScheduleGroups.Sleep);
+            Schedulable s = bionic.GetComponent<Schedulable>();
+            Schedule old = ScheduleManager.Instance.GetSchedule(s);
+            oldSchedules[bionic] = old;
+            old?.Unassign(s);
+            testSchedule.Assign(s);
+            bionic.transform.SetPosition(Grid.CellToPosCBC(L(7, 1), Grid.SceneLayer.Move));
+            bool[] ok = new bool[1];
+            yield return RunUntil(() => { Workable w = bionic.GetComponent<WorkerBase>().GetWorkable(); return w != null && w == zone; }, 180f, ok, null, 3);
+            Workable now = bionic.GetComponent<WorkerBase>().GetWorkable();
+            r.Check(ok[0], "the Bionic defragments on side B",
+                (bionic.GetComponent<ChoreDriver>().GetCurrentChore()?.choreType?.Id ?? "none") + " on " + (now == null ? "nothing" : now.name + "/" + now.GetType().Name));
+            if (ok[0])
+            {
+                yield return RunFor(3f);
+                float x0 = Grid.CellToPosCBC(L(4, 1), Grid.SceneLayer.Move).x;
+                float bx = bionic.GetComponent<KBatchedAnimController>().PositionIncludingOffset.x - x0;
+                o.Append("  Bionic anim x ").Append(K(bx)).Append('\n');
+                r.Near(shared.SideBOffset.x, bx, 0.02f, "drawn at side B's spot");
+                r.Check(bionic.GetComponent<Facing>().GetFacing(), "facing left");
+                yield return View();
+            }
+            Wake();
+            sideB.Unassign();
+            SetTie(a, bionic, Tie.None);
+            if (b != null)
+            {
+                SetTie(a, b, Tie.Partner);
+                sideB.Assign(b);
+            }
+            yield return RunFor(1f);
         }
 
         private static bool SleepsOn(MinionIdentity m, GameObject spot)
@@ -276,6 +543,12 @@ namespace OniTests
 
         private static void Wake()
         {
+            // A later run has lost the noted schedules: Duplicants left on the test schedule go back to the first one.
+            testSchedule ??= ScheduleManager.Instance.GetSchedules().FirstOrDefault(x => x.name == "SharedBedTest");
+            Schedule fallback = ScheduleManager.Instance.GetSchedules().FirstOrDefault(x => x.name != "SharedBedTest");
+            foreach (MinionIdentity m in Kit.Dupes())
+                if (!oldSchedules.ContainsKey(m) && testSchedule != null && ScheduleManager.Instance.GetSchedule(m.GetComponent<Schedulable>()) == testSchedule)
+                    oldSchedules[m] = fallback;
             foreach (KeyValuePair<MinionIdentity, Schedule> kv in oldSchedules)
             {
                 Schedulable s = kv.Key.GetComponent<Schedulable>();
