@@ -23,6 +23,7 @@ namespace DupeLife
         public static LocString TabNeedsTooltip = "What this Duplicant needs right now.";
         public static LocString TabSocial = "Social";
         public static LocString TabSocialTooltip = "This Duplicant's friends, partner and rivals.";
+        public static LocString TabTooltip = "<b>{0}</b>\n{1}";
         public static LocString SectionNeeds = "NEEDS";
         public static LocString SectionMorale = "MORALE";
         public static LocString RowValue = "{0}: {1}";

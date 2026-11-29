@@ -3,10 +3,11 @@
 //   oniprobe.ps1 test tests\TabsTest.cs OniTests.TabsTest.Run "check" -Background
 //   oniprobe.ps1 test tests\TabsTest.cs OniTests.TabsTest.Run "scale:1.35;show:needs" -Background   (then send screenshot)
 // Steps (';'-separated):
-//   check          select a Duplicant: five tabs shown (Status, Bio, Properties, Needs, Social); Needs shows
-//                  the need rows and morale rows, and they change as the game runs; Social lists the ledger's pairs as
-//                  the ledger has them and follows a change of bond; a second Duplicant shows its own rows; a building
-//                  hides both tabs and falls back to Status; a Duplicant again shows them
+//   check          select a Duplicant: five tabs shown (Status, Bio, Properties, Needs, Social), ours as icons,
+//                  no label cut, for a building too; Needs shows the need rows and morale rows, and they change as the
+//                  game runs; Social lists the ledger's pairs as the ledger has them and follows a change of bond; a
+//                  second Duplicant shows its own rows; a building hides both tabs and falls back to Status; a
+//                  Duplicant again shows them
 //   show:<tab>     select the first Duplicant, open "needs" or "social", pause (for a screenshot)
 //   scale:<f>      sets the game's UI scale (every KCanvasScaler; not saved)
 using System;
@@ -92,6 +93,19 @@ namespace OniTests
             foreach (string row in Rows(section)) o.Append("    ").Append(row).Append('\n');
         }
 
+        /// <summary>Width of every shown tab; a shown label is never cut.</summary>
+        private static void CheckLabels(StringBuilder o, Report r)
+        {
+            foreach (KeyValuePair<string, MultiToggle> kv in Header.tabs.Where(kv => kv.Value.gameObject.activeSelf))
+            {
+                LocText label = kv.Value.GetComponent<HierarchyReferences>().GetReference<LocText>("label");
+                float width = ((RectTransform)kv.Value.transform).rect.width;
+                o.Append("  ").Append(kv.Key).Append(" width ").Append(K(width))
+                    .Append(label.gameObject.activeSelf ? " label size " + K(label.fontSize) : " icon only").Append('\n');
+                if (label.gameObject.activeSelf) r.Check(!label.isTextTruncated, kv.Key + " label not cut", label.text);
+            }
+        }
+
         private static IEnumerator Check(StringBuilder o, Report r)
         {
             List<MinionIdentity> dupes = Ordinary();
@@ -111,6 +125,7 @@ namespace OniTests
                 o.Append("  ").Append(id).Append(" icon: ").Append(icon.sprite == null ? "none" : icon.sprite.name).Append('\n');
                 r.Check(icon.sprite != null, id + " has an icon");
             }
+            CheckLabels(o, r);
 
             // ---- Needs ----
             yield return Open(DupeTabs.NeedsId);
@@ -181,6 +196,7 @@ namespace OniTests
             Kit.Select(building);
             yield return Kit.Frames(5);
             o.Append("  selected ").Append(building.name).Append('\n');
+            CheckLabels(o, r);
             r.Check(!TabShown(DupeTabs.NeedsId) && !TabShown(DupeTabs.SocialId), "Needs and Social hidden for a building");
             r.Check(!(DetailsScreen.Instance.GetActiveTab() is DupeTab), "a vanilla tab is active for a building",
                 DetailsScreen.Instance.GetActiveTab()?.GetType().Name);
