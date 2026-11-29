@@ -4,7 +4,7 @@ using KSerialization;
 namespace DupeLife.Life
 {
     /// <summary>
-    /// The colony's standing order for life traits: "I choose" (a reached milestone waits as a pending choice of three
+    /// The colony's standing order for perks: "I choose" (a track level reached waits as a pending choice of three
     /// cards, shown by the Life tab) or "Choose for me" (the first card is taken at once). On the colony's SaveGame
     /// object, added only while Fulfilment is on and kept, inert, where a save holds one; a save loads without the mod.
     /// </summary>
@@ -15,7 +15,7 @@ namespace DupeLife.Life
 
         [Serialize] private bool chooseForMe;
 
-        /// <summary>True when the game takes the first card of every life-trait choice; false (the default) when the player chooses.</summary>
+        /// <summary>True when the game takes the first card of every perk choice; false (the default) when the player chooses.</summary>
         public static bool ChooseForMe => Instance != null && Instance.chooseForMe;
 
         /// <summary>Sets the standing order; "Choose for me" also settles every choice already waiting.</summary>

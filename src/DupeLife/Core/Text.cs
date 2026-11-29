@@ -37,6 +37,7 @@ namespace DupeLife
         public static LocString RowAtOdds = "At odds: {0}";
         public static LocString RowPrintDay = "Print day in {0} cycles";
         public static LocString RowPrintDayToday = "Print day today";
+        public static LocString RowPrintDayTooltip = "The anniversary of their printing.";
         public static LocString OpenLog = "Social log";
         public static LocString OpenLogTooltip = "The colony's ties and recent social events.";
         public static LocString TooltipBond = "Bond {0}, mood towards them {1}";
@@ -84,55 +85,69 @@ namespace DupeLife
         public static LocString MomentPrintDay = "Celebrated {0}'s print day";
         public static LocString MomentWorkEncouraged = "{0} cheered {1} on";
 
-        // ---- Effects ----
-        public static LocString EffectCompanyName = "Good company";
-        public static LocString EffectCompanyTooltip = "A friend is here.";
-        public static LocString EffectPartnerCompanyName = "With my partner";
-        public static LocString EffectPartnerCompanyTooltip = "Their partner is here.";
-        public static LocString EffectFrictionName = "Friction";
-        public static LocString EffectFrictionTooltip = "A rival is here.";
-        public static LocString EffectSleptBesideName = "Slept beside my partner";
-        public static LocString EffectSleptBesideTooltip = "Slept in the same room as their partner.";
-        public static LocString EffectMissingName = "Missing my partner";
-        public static LocString EffectMissingTooltip = "Their partner has been on another world for a long time.";
-        public static LocString EffectGriefName = "Grieving";
-        public static LocString EffectGriefTooltip = "A friend died.";
-        public static LocString EffectBereavedName = "Bereaved";
-        public static LocString EffectBereavedTooltip = "Their partner died.";
-        public static LocString EffectPrintDayName = "Print day";
-        public static LocString EffectPrintDayTooltip = "Today is the anniversary of their printing.";
-        public static LocString EffectWellSocialisedName = "Well socialised";
-        public static LocString EffectWellSocialisedTooltip = "Plenty of chats, meals and breaks with others lately.";
-        public static LocString EffectLonelyName = "Lonely";
-        public static LocString EffectLonelyTooltip = "Hardly anyone to talk to for days.";
-
-        // ---- Fulfilment rewards ----
+        // ---- Thriving ----
         public static LocString EffectThrivingName = "Thriving";
         public static LocString EffectThrivingTooltip = "Life is going well. Learns faster, and is overjoyed more easily.";
         public static LocString AttributeSkillExperience = "Skill experience";
         public static LocString AttributeSkillExperienceDesc = "Extra experience towards skill points.";
 
-        // ---- Life traits ----
-        public static LocString TraitDesc = "A life trait, earned by living well. {0}";
-        public static LocString TraitWorkEffect = "+{0} {1}.";
-        public static LocString TraitDeepDigger = "Deep Digger";
-        public static LocString TraitSureBuilder = "Sure Builder";
-        public static LocString TraitPlantFriend = "Plant Friend";
-        public static LocString TraitKitchenRegular = "Kitchen Regular";
-        public static LocString TraitLabRegular = "Lab Regular";
-        public static LocString TraitCritterFriend = "Critter Friend";
-        public static LocString TraitGoodAppetite = "Good Appetite";
-        public static LocString TraitGoodAppetiteEffect = "Meals taste one grade better.";
-        public static LocString TraitContent = "Content";
-        public static LocString TraitContentEffect = "+1 morale.";
-        public static LocString TraitSoundSleeper = "Sound Sleeper";
-        public static LocString TraitSoundSleeperEffect = "Light no longer wakes them.";
-        public static LocString TraitWarmSleeper = "Warm Sleeper";
-        public static LocString TraitWarmSleeperEffect = "Cold no longer wakes them.";
-        public static LocString TraitDryFeet = "Dry Feet";
-        public static LocString TraitDryFeetEffect = "Wet feet no longer bother them.";
-        public static LocString TraitSteadyEars = "Steady Ears";
-        public static LocString TraitSteadyEarsEffect = "High pressure no longer pops their eardrums.";
+        // ---- Tracks ----
+        public static LocString TrackCraft = "Craft";
+        public static LocString TrackComfort = "Comfort";
+        public static LocString TrackCompany = "Company";
+        public static LocString TrackDiscovery = "Discovery";
+        public static LocString TrackCare = "Care";
+        public static LocString TrackExpression = "Expression";
+
+        // ---- Perks ----
+        public static LocString PerkDesc = "A {0} perk, held while that track stays high. {1}";
+        public static LocString PerkAttributeEffect = "{0} {1}.";
+        public static LocString PerkDeepDigger = "Deep Digger";
+        public static LocString PerkSureBuilder = "Sure Builder";
+        public static LocString PerkTinkerer = "Tinkerer";
+        public static LocString PerkQuickStudy = "Quick Study";
+        public static LocString PerkQuickStudyEffect = "Gains skill experience 10 % faster.";
+        public static LocString PerkStrongBack = "Strong Back";
+        public static LocString PerkSoundSleeper = "Sound Sleeper";
+        public static LocString PerkSoundSleeperEffect = "Light no longer wakes them.";
+        public static LocString PerkWarmSleeper = "Warm Sleeper";
+        public static LocString PerkWarmSleeperEffect = "Cold no longer wakes them.";
+        public static LocString PerkDryFeet = "Dry Feet";
+        public static LocString PerkDryFeetEffect = "Wet feet no longer bother them.";
+        public static LocString PerkSteadyEars = "Steady Ears";
+        public static LocString PerkSteadyEarsEffect = "High pressure no longer pops their eardrums.";
+        public static LocString PerkDeepRest = "Deep Rest";
+        public static LocString PerkDeepRestEffect = "Stamina lasts 10 % longer.";
+        public static LocString PerkGoodListener = "Good Listener";
+        public static LocString PerkGoodListenerEffect = "Social fills 25 % faster.";
+        public static LocString PerkComforter = "Comforter";
+        public static LocString PerkComforterEffect = "Showing concern takes 5 % stress off a stressed Duplicant.";
+        public static LocString PerkFastFriends = "Fast Friends";
+        public static LocString PerkFastFriendsEffect = "Good chats bring others closer 25 % faster.";
+        public static LocString PerkEasygoing = "Easygoing";
+        public static LocString PerkEasygoingEffect = "Disagreements weigh 25 % less.";
+        public static LocString PerkThickSkinned = "Thick Skinned";
+        public static LocString PerkThickSkinnedEffect = "Stinky Duplicants no longer bother them.";
+        public static LocString PerkLabRegular = "Lab Regular";
+        public static LocString PerkNavigator = "Navigator";
+        public static LocString PerkSteadyLungs = "Steady Lungs";
+        public static LocString PerkSteadyLungsEffect = "Uses 10 % less oxygen.";
+        public static LocString PerkFrostHardy = "Frost Hardy";
+        public static LocString PerkFrostHardyEffect = "Cold air no longer bothers them.";
+        public static LocString PerkExplorer = "Explorer";
+        public static LocString PerkPlantFriend = "Plant Friend";
+        public static LocString PerkCritterFriend = "Critter Friend";
+        public static LocString PerkKitchenRegular = "Kitchen Regular";
+        public static LocString PerkGentleHands = "Gentle Hands";
+        public static LocString PerkCleanHands = "Clean Hands";
+        public static LocString PerkArtistsEye = "Artist's Eye";
+        public static LocString PerkSnazzy = "Snazzy";
+        public static LocString PerkFreeSpirit = "Free Spirit";
+        public static LocString PerkFreeSpiritEffect = "Stress falls 5 % more each cycle.";
+        public static LocString PerkCleanLook = "Clean Look";
+        public static LocString PerkCleanLookEffect = "A soiled suit no longer bothers them.";
+        public static LocString PerkGraceful = "Graceful";
+        public static LocString PerkGracefulEffect = "+1 Athletics and +1 Creativity.";
 
         // ---- The day's events (Fulfilment) ----
         public static LocString LifeSleptWell = "Slept through the night";
@@ -209,6 +224,19 @@ namespace DupeLife
         public static LocString LifeGunkTrouble = "Gunk trouble";
         public static LocString LifeWaterDamage = "Water damage";
         public static LocString LifeMosquitoBite = "Bitten by a mosquito";
+        public static LocString LifeSleptBesidePartner = "Slept near their partner";
+        public static LocString LifeComfortedSomeone = "Comforted someone";
+        public static LocString LifeResearched = "Did research";
+        public static LocString LifeTriedNewFood = "Tried a new food";
+        public static LocString LifeTriedNewPastime = "Tried a new pastime";
+        public static LocString LifeTendedPlants = "Tended plants";
+        public static LocString LifeDoctored = "Treated a patient";
+        public static LocString LifeDanced = "Danced";
+        public static LocString LifeWellSocialised = "Well socialised";
+        public static LocString LifePrintDay = "Print day";
+        public static LocString LifeLonely = "Lonely";
+        public static LocString LifeRanIntoRival = "Ran into a rival";
+        public static LocString LifeFriendDied = "Lost a friend";
 
         private const string Root = "DUPELIFE.";
 

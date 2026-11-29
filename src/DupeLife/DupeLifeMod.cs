@@ -12,6 +12,7 @@ namespace DupeLife
     /// <summary>
     /// Mod entry point. Patches are applied one by one: a target missing on a game build turns off only its part. A part
     /// whose option is off adds nothing to a colony that never used it, and keeps what a colony already has, inert.
+    /// Nothing in the mod changes morale.
     /// </summary>
     public sealed class DupeLifeMod : UserMod2
     {
@@ -31,7 +32,7 @@ namespace DupeLife
                     SharedBed.Install(harmony);
                 }
                 LifeHooks.InstallPrefab(harmony);
-                if (options.Social || options.SocialNeed || options.Fulfilment)
+                if ((options.Social && options.PartnerBedroom) || options.Fulfilment)
                 {
                     Patching.Apply(harmony, AccessTools.Method(typeof(Db), nameof(Db.Initialize)), "Db.Initialize", typeof(DupeLifeMod),
                         postfix: nameof(Db_Initialize_Postfix));
@@ -42,7 +43,7 @@ namespace DupeLife
                 }
                 if (options.Fulfilment)
                 {
-                    LifeTraits.Install(harmony);
+                    LifePerks.Install(harmony);
                 }
                 if (options.Social)
                 {
@@ -76,21 +77,13 @@ namespace DupeLife
             try
             {
                 Options options = Options.Instance;
-                if (options.Social)
+                if (options.Social && options.PartnerBedroom)
                 {
-                    SocialEffects.Register();
-                    if (options.PartnerBedroom)
-                    {
-                        PartnerBedroom.Wrap();
-                    }
-                }
-                if (options.SocialNeed)
-                {
-                    SocialEffects.RegisterSocialNeed();
+                    PartnerBedroom.Wrap();
                 }
                 if (options.Fulfilment)
                 {
-                    LifeTraits.Register();
+                    LifePerks.Register();
                 }
             }
             catch (Exception e)

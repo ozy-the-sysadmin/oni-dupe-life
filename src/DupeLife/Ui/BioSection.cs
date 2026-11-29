@@ -111,7 +111,7 @@ namespace DupeLife.Ui
                 panel.SetLabel("rel0", Text.RowNoTies, Text.RowNoTiesTooltip);
             }
             int days = SocialLedger.CyclesToPrintDay(minion, SocialLedger.Cycle);
-            panel.SetLabel("printday", days == 0 ? (string)Text.RowPrintDayToday : string.Format(Text.RowPrintDay, days), Text.EffectPrintDayTooltip);
+            panel.SetLabel("printday", days == 0 ? (string)Text.RowPrintDayToday : string.Format(Text.RowPrintDay, days), Text.RowPrintDayTooltip);
             panel.SetLabel("log", "<u>" + Text.OpenLog + "</u>", Text.OpenLogTooltip);
             MakeClickable(panel, "log", SocialLogDialog.Open);
             panel.Commit();

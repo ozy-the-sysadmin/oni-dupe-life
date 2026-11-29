@@ -1,15 +1,15 @@
 using System;
 using System.Collections.Generic;
 using DupeLife.Core;
-using Klei.AI;
+using DupeLife.Life;
 using UnityEngine;
 
 namespace DupeLife.Social
 {
     /// <summary>
     /// Every 4 s: who is with whom. Duplicants in the same room (cavity) and doing the same off-duty thing share a
-    /// moment (meal, break, flight); ties there give their morale effects; partners asleep in one room sleep better;
-    /// partners on different worlds miss each other; print days come round.
+    /// moment (meal, break, flight); partners asleep in one room and rivals on a break together are events of their
+    /// days (no morale: Dupe Life leaves morale to the game); print days come round.
     /// </summary>
     public sealed partial class SocialLedger
     {
@@ -39,8 +39,8 @@ namespace DupeLife.Social
         private readonly List<Present> presentPool = new List<Present>();
         private readonly Stack<List<Present>> spareRooms = new Stack<List<Present>>();
 
-        /// <summary>Duplicants whose print day of this cycle is logged (InstanceID to cycle); not saved: a reload re-logs nothing
-        /// because the effect is already on.</summary>
+        /// <summary>Duplicants whose print day of this cycle is logged (InstanceID to cycle); not saved: a reload finds the
+        /// log line instead.</summary>
         private readonly Dictionary<int, int> printDayLogged = new Dictionary<int, int>();
 
         /// <summary>Presence checks run so far (tests).</summary>
@@ -63,7 +63,6 @@ namespace DupeLife.Social
                         Together(room);
                     }
                 }
-                Apart();
             }
             catch (Exception e)
             {
@@ -166,7 +165,7 @@ namespace DupeLife.Social
             {
                 Present x = room[i];
                 bool offDuty = x.Activity == Activity.Eating || x.Activity == Activity.Break;
-                bool company = false, partner = false, friction = false;
+                bool friction = false;
                 for (int j = 0; j < room.Count; j++)
                 {
                     if (i == j)
@@ -176,15 +175,13 @@ namespace DupeLife.Social
                     Present y = room[j];
                     PairData pair = Find(x.Id, y.Id);
                     Tie tie = pair != null ? pair.Tie : Tie.None;
-                    if (offDuty)
+                    if (offDuty && tie == Tie.Rival && (y.Activity == Activity.Eating || y.Activity == Activity.Break))
                     {
-                        company |= tie == Tie.Friend || tie == Tie.BestFriend;
-                        partner |= tie == Tie.Partner;
-                        friction |= tie == Tie.Rival;
+                        friction = true;
                     }
                     if (tie == Tie.Partner && x.Activity == Activity.Asleep && y.Activity == Activity.Asleep)
                     {
-                        SocialEffects.Add(x.Minion, SocialEffects.SleptBeside);
+                        LifeRecord.Note(x.Minion.gameObject, LifeEvent.SleptBesidePartner, y.Minion.gameObject);
                     }
                     if (j < i)
                     {
@@ -209,39 +206,9 @@ namespace DupeLife.Social
                         AddMoment(x.Minion, y.Minion, MomentKind.FlewTogether);
                     }
                 }
-                if (partner)
-                {
-                    SocialEffects.Add(x.Minion, SocialEffects.PartnerCompany);
-                }
-                else if (company)
-                {
-                    SocialEffects.Add(x.Minion, SocialEffects.Company);
-                }
                 if (friction)
                 {
-                    SocialEffects.Add(x.Minion, SocialEffects.Friction);
-                }
-            }
-        }
-
-        /// <summary>Partners on different worlds for a while miss each other.</summary>
-        private void Apart()
-        {
-            float now = Now;
-            foreach (PairData p in pairs)
-            {
-                if (!presentById.TryGetValue(p.A, out Present a) || !presentById.TryGetValue(p.B, out Present b))
-                {
-                    continue;
-                }
-                if (a.World == b.World)
-                {
-                    p.LastSameWorld = now;
-                }
-                else if (p.Tie == Tie.Partner && now - p.LastSameWorld > Tuning.MissingAfterCycles)
-                {
-                    SocialEffects.Add(a.Minion, SocialEffects.Missing);
-                    SocialEffects.Add(b.Minion, SocialEffects.Missing);
+                    LifeRecord.Note(x.Minion.gameObject, LifeEvent.RanIntoRival);
                 }
             }
         }
@@ -272,10 +239,11 @@ namespace DupeLife.Social
                 return;
             }
             printDayLogged[id] = cycle;
-            if (m.TryGetComponent(out Effects effects) && !effects.HasEffect(SocialEffects.PrintDay))
+            LifeRecord.Note(m.gameObject, LifeEvent.PrintDay);
+            string name = m.GetProperName();
+            if (!log.Exists(e => e.Kind == LogKind.PrintDay && e.Cycle == cycle && e.NameA == name))
             {
-                effects.Add(SocialEffects.PrintDay, true);
-                AddLog(LogKind.PrintDay, m.GetProperName(), null);
+                AddLog(LogKind.PrintDay, name, null);
             }
         }
     }

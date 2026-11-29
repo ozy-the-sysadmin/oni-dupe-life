@@ -8,10 +8,10 @@ namespace DupeLife.Life
 {
     /// <summary>
     /// One Duplicant's days: what happened today (each kind of event counts once a day), the daily score of the last
-    /// 20 cycles, the raw Fulfilment meter they add up to, likes learned from their own record (favourite meal, favourite
-    /// pastime), the pet peeve (the bad event met on most days, counted double) and the "Lately" facts. Also the Social
-    /// need (<see cref="LifeRecord"/>.Social.cs). On the Duplicant prefab; a save loads without the mod (the game skips the
-    /// unknown component). Fulfilment's rewards (Thriving, life traits) are in LifeRecord.Fulfilment.cs.
+    /// 20 cycles, likes learned from their own record (favourite meal, favourite pastime), the pet peeve (the bad event
+    /// met on most days, counted double) and the "Lately" facts. Also the Social need (LifeRecord.Social.cs) and
+    /// Fulfilment's tracks, perks and Thriving (LifeRecord.Fulfilment.cs). On the Duplicant prefab; a save loads without
+    /// the mod (the game skips the unknown component).
     /// </summary>
     [SerializationConfig(MemberSerialization.OptIn)]
     public sealed partial class LifeRecord : KMonoBehaviour
@@ -19,7 +19,6 @@ namespace DupeLife.Life
         public const int HistoryDays = 20;
         /// <summary>A day's score is clamped to plus or minus this.</summary>
         public const float DailyCap = 3f;
-        public const float FulfilmentMax = 100f;
         /// <summary>A meal or pastime becomes a like, and a bad event the pet peeve, after this many times (days for the peeve).</summary>
         public const int MinTimesForLike = 3;
         /// <summary>At most this many different meals and pastimes are counted; the least met is dropped first.</summary>
@@ -35,8 +34,9 @@ namespace DupeLife.Life
         [Serialize] private List<int> todayWith = new List<int>();
         /// <summary>Daily scores, oldest first.</summary>
         [Serialize] private List<float> history = new List<float>();
+        /// <summary>The average of the two followed tracks (before the tracks: the M4 single meter, read once by the move to tracks).</summary>
         [Serialize] private float fulfilment;
-        /// <summary>Days each bad event was met, indexed by <see cref="LifeEvent"/>.</summary>
+        /// <summary>Days each event was met, indexed by <see cref="LifeEvent"/> (before the tracks: bad events only).</summary>
         [Serialize] private List<int> badDays = new List<int>();
         [Serialize] private List<Tally> meals = new List<Tally>();
         [Serialize] private List<Tally> pastimes = new List<Tally>();
@@ -73,7 +73,7 @@ namespace DupeLife.Life
 
         public IReadOnlyList<float> History => history;
 
-        /// <summary>The raw meter, 0 to 100: the sum of daily scores so far.</summary>
+        /// <summary>Fulfilment, 0 to 100: the average of the two followed tracks (Thriving reads it).</summary>
         public float Fulfilment => fulfilment;
 
         public string LastMeal => lastMeal;
@@ -108,7 +108,6 @@ namespace DupeLife.Life
             live.RemoveAll(r => r == null);
             live.Add(this);
             LifeHooks.Subscribe(this);
-            SpawnSocial();
             SpawnFulfilment();
         }
 
@@ -196,9 +195,9 @@ namespace DupeLife.Life
         }
 
         /// <summary>
-        /// The end of a day: adds the events worked out from the whole day, scores it into the history and the meter,
-        /// counts its bad events towards the pet peeve, drains the Social need, and starts an empty list. The NewDay
-        /// roll calls it; tests call it directly (the day number is left as it is).
+        /// The end of a day: adds the events worked out from the whole day, scores it into the history and the tracks,
+        /// counts its events (bad ones towards the pet peeve), drains the Social need, and starts an empty list. The
+        /// NewDay roll calls it; tests call it directly (the day number is left as it is).
         /// </summary>
         public void CloseDay()
         {
@@ -211,20 +210,16 @@ namespace DupeLife.Life
                 {
                     history.RemoveRange(0, history.Count - HistoryDays);
                 }
-                fulfilment = Mathf.Clamp(fulfilment + score, 0f, FulfilmentMax);
+                CloseTracks();
                 foreach (int k in today)
                 {
-                    if (LifeEvents.IsBad((LifeEvent)k))
+                    while (badDays.Count <= k)
                     {
-                        while (badDays.Count <= k)
-                        {
-                            badDays.Add(0);
-                        }
-                        badDays[k]++;
+                        badDays.Add(0);
                     }
+                    badDays[k]++;
                 }
                 CloseWorkDay();
-                UpdateRewards();
             }
             if (Options.Instance.SocialNeed)
             {
@@ -251,6 +246,17 @@ namespace DupeLife.Life
             if (!Met(LifeEvent.HadFun) && !Met(LifeEvent.Socialised) && !Met(LifeEvent.BreakTogether) && HasRecreationTime())
             {
                 AddToday(LifeEvent.NoRecreation, null);
+            }
+            if (Options.Instance.SocialNeed)
+            {
+                if (social >= WellSocialisedOn)
+                {
+                    AddToday(LifeEvent.WellSocialised, null);
+                }
+                else if (IsLonely)
+                {
+                    AddToday(LifeEvent.Lonely, null);
+                }
             }
         }
 
@@ -296,7 +302,7 @@ namespace DupeLife.Life
             int best = -1, most = MinTimesForLike - 1;
             for (int k = 0; k < badDays.Count; k++)
             {
-                if (badDays[k] > most)
+                if (badDays[k] > most && LifeEvents.IsBad((LifeEvent)k))
                 {
                     most = badDays[k];
                     best = k;
@@ -336,6 +342,18 @@ namespace DupeLife.Life
             return best;
         }
 
+        private static bool Counted(List<Tally> tallies, string id)
+        {
+            foreach (Tally t in tallies)
+            {
+                if (t.Id == id)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         private static void Count(List<Tally> tallies, string id)
         {
             foreach (Tally t in tallies)
@@ -370,6 +388,10 @@ namespace DupeLife.Life
             {
                 AddToday(LifeEvent.AteFavouriteMeal, null);
             }
+            if (!Counted(meals, food))
+            {
+                AddToday(LifeEvent.TriedNewFood, null);
+            }
             Count(meals, food);
             lastMeal = food;
             lastMealAt = SocialLedger.Now;
@@ -395,6 +417,14 @@ namespace DupeLife.Life
             if (favourite != null && favourite.Id == effectId)
             {
                 AddToday(LifeEvent.EnjoyedFavouritePastime, null);
+            }
+            if (!Counted(pastimes, effectId))
+            {
+                AddToday(LifeEvent.TriedNewPastime, null);
+            }
+            if (effectId == "Danced")
+            {
+                AddToday(LifeEvent.Danced, null);
             }
             Count(pastimes, effectId);
             lastFun = effectId;
@@ -477,6 +507,11 @@ namespace DupeLife.Life
             social = other.social;
             lowDays = other.lowDays;
             CopyFulfilmentFrom(other);
+            if (isSpawned && Options.Instance.Fulfilment && TryGetComponent(out MinionIdentity _))
+            {
+                UpdateThrivingEffect();
+                SyncPerks();
+            }
         }
 
         private static List<T> Copy<T>(List<T> from) => from == null ? new List<T>() : new List<T>(from);

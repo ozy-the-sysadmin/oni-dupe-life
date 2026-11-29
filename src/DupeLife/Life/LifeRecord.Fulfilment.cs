@@ -3,17 +3,23 @@ using DupeLife.Core;
 using DupeLife.Social;
 using Klei.AI;
 using KSerialization;
+using UnityEngine;
 
 namespace DupeLife.Life
 {
     /// <summary>
-    /// Fulfilment's rewards (milestone M4). Thriving: on at <see cref="ThrivingOn"/>, lost below <see cref="ThrivingOff"/>
-    /// (the "Thriving" effect, <see cref="LifeTraits"/>). Life traits: the first time the meter reaches 33, 66 and 100
-    /// three cards are drawn from the record (the work done on most days, a like, the bad event met on most days) and
-    /// one becomes a real trait, kept for good. With the colony's "I choose" order the cards wait as a pending choice
-    /// (<see cref="PendingCards"/>, <see cref="Choose"/>), for the Life tab to show; "Choose for me" takes the first card.
-    /// No pop-up, no notification. The meter itself only rises with good days and falls with bad ones; a low meter has
-    /// no penalty.
+    /// Fulfilment as six tracks (<see cref="LifeTrack"/>), each 0 to 100. A Duplicant follows two, picked from their
+    /// interests and what they actually do (<see cref="Score"/>), first when Fulfilment meets the record and then only
+    /// at a review every <see cref="ReviewCycles"/> cycles, where an outside track must beat the weaker one by
+    /// <see cref="ReplaceMargin"/>. At each day end a good event feeds only its own track, a like feeds both a little,
+    /// a bad event takes half its value off both (the pet peeve counts double), and a track nothing fed loses
+    /// <see cref="DecayPerIdleDay"/>; a track moves at most <see cref="LifeRecord.DailyCap"/> a day.
+    /// At 33, 66 and 100 a track offers one perk card of three from its list (<see cref="LifePerks"/>). The card chosen
+    /// is remembered; the perk is held while the track stays at the level, lost <see cref="PerkMargin"/> below it, back
+    /// when it climbs again. Thriving is the average of the two tracks, on at <see cref="ThrivingOn"/>, lost below
+    /// <see cref="ThrivingOff"/>. Nothing here touches morale. With the colony's "I choose" order cards wait as a
+    /// pending choice for the Life tab; "Choose for me" takes the first card. A record from before the tracks (the M4
+    /// meter) gets its tracks on first load with Fulfilment on, both seeded from the old meter.
     /// </summary>
     public sealed partial class LifeRecord
     {
@@ -21,54 +27,131 @@ namespace DupeLife.Life
         public const float ThrivingOff = 40f;
         public static readonly int[] Milestones = { 33, 66, 100 };
         public const int CardsPerChoice = 3;
+        public const float TrackMax = 100f;
+        /// <summary>A followed track that nothing fed during the day loses this much (66 to 33 in 33 idle cycles).</summary>
+        public const float DecayPerIdleDay = 1f;
+        /// <summary>A perk is lost when its track falls this far below the perk's level.</summary>
+        public const float PerkMargin = 5f;
+        /// <summary>Share of a like's value given to each followed track.</summary>
+        public const float LikeShare = 0.5f;
+        /// <summary>Share of a bad event's value taken off each followed track.</summary>
+        public const float BadShare = 0.5f;
+        public const int ReviewCycles = 25;
+        /// <summary>Track score of each interest (skill-group aptitude) that points to the track.</summary>
+        public const float InterestWeight = 8f;
+        /// <summary>Track score per point of daily activity (0 to 3), so a track fed to the cap every day scores 12: as much as an interest and the margin, so what a Duplicant really does can replace a lone interest.</summary>
+        public const float ActivityWeight = 4f;
+        /// <summary>Activity is an average of the daily good points over about this many days.</summary>
+        public const float ActivityDays = 25f;
+        /// <summary>At a review an outside track replaces the weaker followed one only when it scores this much more.</summary>
+        public const float ReplaceMargin = 4f;
+        private const int TracksVersion = 1;
 
+        /// <summary>0: a record from before the tracks (or a fresh one); 1: tracks assigned.</summary>
+        [Serialize] private int tracksVersion;
+        [Serialize] private List<TrackState> tracks = new List<TrackState>();
+        [Serialize] private int trackA = -1;
+        [Serialize] private int trackB = -1;
+        /// <summary>The cycle of the next review of the followed tracks.</summary>
+        [Serialize] private int nextReview = -1;
+        /// <summary>Every track's value at each closed day, <see cref="LifeTracks.Count"/> values a day, oldest first.</summary>
+        [Serialize] private List<float> trackLog = new List<float>();
         [Serialize] private bool thriving;
-        /// <summary>Milestones reached so far (0 to 3); reaching one again after the meter fell offers nothing.</summary>
+        /// <summary>M4 only: milestones the single meter reached; read once by the move to tracks.</summary>
         [Serialize] private int milestonesReached;
-        /// <summary>Cards waiting for a choice, <see cref="CardsPerChoice"/> or fewer per milestone, oldest first.</summary>
+        /// <summary>Cards waiting for a choice, <see cref="CardsPerChoice"/> or fewer per track level, oldest first.</summary>
         [Serialize] private List<LifeCard> pending = new List<LifeCard>();
+        /// <summary>Perks chosen, in order (before the tracks: the M4 life traits, read once by the move to tracks).</summary>
         [Serialize] private List<LifeTraitRecord> lifeTraits = new List<LifeTraitRecord>();
         /// <summary>Days each skill group was worked (once a day).</summary>
         [Serialize] private List<Tally> workDays = new List<Tally>();
         [Serialize] private List<string> todayWork = new List<string>();
 
+        private static readonly float[] goodScratch = new float[LifeTracks.Count];
+
         public bool Thriving => thriving;
+
+        /// <summary>The followed tracks (None until assigned; assigned on first use while Fulfilment is on).</summary>
+        public LifeTrack TrackA
+        {
+            get
+            {
+                EnsureTracks();
+                return (LifeTrack)trackA;
+            }
+        }
+
+        public LifeTrack TrackB
+        {
+            get
+            {
+                EnsureTracks();
+                return (LifeTrack)trackB;
+            }
+        }
+
+        public bool Follows(LifeTrack t) => t != LifeTrack.None && ((int)t == trackA || (int)t == trackB);
+
+        public float TrackValue(LifeTrack t) => LifeTracks.Valid(t) && (int)t < tracks.Count ? tracks[(int)t].Value : 0f;
+
+        /// <summary>Average daily good points of the track lately (0 to 3), followed or not.</summary>
+        public float TrackActivity(LifeTrack t) => LifeTracks.Valid(t) && (int)t < tracks.Count ? tracks[(int)t].Activity : 0f;
+
+        /// <summary>The perk chosen at a track's level (0: 33, 1: 66, 2: 100), or null.</summary>
+        public string ChosenPerk(LifeTrack t, int level) => LifeTracks.Valid(t) && (int)t < tracks.Count ? tracks[(int)t].ChosenAt(level) : null;
+
+        /// <summary>True while the perk chosen at that level is held (the track followed and at the level, with hysteresis).</summary>
+        public bool HoldsPerk(LifeTrack t, int level) => Follows(t) && ChosenPerk(t, level) != null && tracks[(int)t].IsHeld(level);
+
+        /// <summary>Every track's value at each closed day, <see cref="LifeTracks.Count"/> values a day, oldest first.</summary>
+        public IReadOnlyList<float> TrackLog => trackLog;
+
+        public int NextReview => nextReview;
+
+        /// <summary>Perks chosen, in order.</summary>
+        public IReadOnlyList<LifeTraitRecord> EarnedPerks => lifeTraits;
 
         public int MilestonesReached => milestonesReached;
 
-        /// <summary>Life traits earned, in order.</summary>
-        public IReadOnlyList<LifeTraitRecord> EarnedTraits => lifeTraits;
-
-        /// <summary>Milestones waiting for a choice.</summary>
+        /// <summary>Track levels waiting for a choice.</summary>
         public int PendingCount
         {
             get
             {
-                int n = 0, last = -1;
+                int n = 0, lastTrack = -2, lastLevel = -1;
                 foreach (LifeCard c in pending)
                 {
-                    if (c.Milestone != last)
+                    if (c.Track != lastTrack || c.Milestone != lastLevel)
                     {
                         n++;
-                        last = c.Milestone;
+                        lastTrack = c.Track;
+                        lastLevel = c.Milestone;
                     }
                 }
                 return n;
             }
         }
 
-        /// <summary>The oldest milestone waiting for a choice (33, 66 or 100), or 0.</summary>
+        /// <summary>The track of the oldest waiting choice, or None.</summary>
+        public LifeTrack PendingTrack => pending.Count > 0 ? (LifeTrack)pending[0].Track : LifeTrack.None;
+
+        /// <summary>The level of the oldest waiting choice (33, 66 or 100), or 0.</summary>
         public int PendingMilestone => pending.Count > 0 ? pending[0].Milestone : 0;
 
-        /// <summary>The cards of the oldest waiting milestone, first card first (empty when nothing waits).</summary>
+        /// <summary>The cards of the oldest waiting choice, first card first (empty when nothing waits).</summary>
         public List<LifeCard> PendingCards
         {
             get
             {
                 List<LifeCard> cards = new List<LifeCard>(CardsPerChoice);
+                if (pending.Count == 0)
+                {
+                    return cards;
+                }
+                int track = pending[0].Track, level = pending[0].Milestone;
                 foreach (LifeCard c in pending)
                 {
-                    if (c.Milestone == PendingMilestone)
+                    if (c.Track == track && c.Milestone == level)
                     {
                         cards.Add(c);
                     }
@@ -81,16 +164,25 @@ namespace DupeLife.Life
 
         private void SpawnFulfilment()
         {
+            tracks ??= new List<TrackState>();
+            trackLog ??= new List<float>();
             pending ??= new List<LifeCard>();
             lifeTraits ??= new List<LifeTraitRecord>();
             workDays ??= new List<Tally>();
             todayWork ??= new List<string>();
             pending.RemoveAll(c => c == null || string.IsNullOrEmpty(c.TraitId));
             workDays.RemoveAll(t => t == null || string.IsNullOrEmpty(t.Id));
-            if (Options.Instance.Fulfilment)
+            if (!Options.Instance.Fulfilment)
             {
-                UpdateThrivingEffect();
+                return;
             }
+            // A Duplicant just printed gets its interests after it spawns: a fresh record picks its tracks on first use.
+            if (tracksVersion >= TracksVersion || history.Count > 0 || fulfilment > 0f || lifeTraits.Count > 0)
+            {
+                EnsureTracks();
+            }
+            UpdateThrivingEffect();
+            SyncPerks();
         }
 
         /// <summary>A work of this skill group was finished today.</summary>
@@ -110,9 +202,275 @@ namespace DupeLife.Life
             }
         }
 
-        /// <summary>After the meter moved: Thriving on or off, and any milestone reached for the first time.</summary>
+        // ---- Tracks: assignment ----
+
+        /// <summary>Gives the record its six tracks and two followed ones, moving an M4 meter over, while Fulfilment is on.</summary>
+        private void EnsureTracks()
+        {
+            if (!Options.Instance.Fulfilment)
+            {
+                return;
+            }
+            while (tracks.Count < LifeTracks.Count)
+            {
+                tracks.Add(new TrackState());
+            }
+            if (tracksVersion >= TracksVersion && LifeTracks.Valid((LifeTrack)trackA) && LifeTracks.Valid((LifeTrack)trackB))
+            {
+                return;
+            }
+            bool fromMeter = tracksVersion < TracksVersion;
+            tracksVersion = TracksVersion;
+            if (fromMeter)
+            {
+                MoveFromMeter();
+            }
+            else
+            {
+                AssignTracks();
+            }
+            nextReview = SocialLedger.Cycle + ReviewCycles;
+            UpdateRewards();
+        }
+
+        /// <summary>
+        /// The move from the M4 meter: work days seed the activity, the two tracks are picked, both start at the old meter,
+        /// an M4 life trait that is now a perk of a followed track is remembered at the level it was earned at, and the old
+        /// trait ids leave the Duplicant (the morale ones are gone).
+        /// </summary>
+        private void MoveFromMeter()
+        {
+            foreach (Tally w in workDays)
+            {
+                LifeTrack t = LifeTracks.OfSkillGroup(w.Id);
+                if (t != LifeTrack.None)
+                {
+                    tracks[(int)t].Activity = Mathf.Min(DailyCap, tracks[(int)t].Activity + Mathf.Min(1f, w.Count / ActivityDays));
+                }
+            }
+            AssignTracks();
+            float seed = Mathf.Clamp(fulfilment, 0f, TrackMax);
+            tracks[trackA].Value = seed;
+            tracks[trackB].Value = seed;
+            List<LifeTraitRecord> kept = new List<LifeTraitRecord>();
+            foreach (LifeTraitRecord old in lifeTraits)
+            {
+                LifePerks.Perk perk = old != null ? LifePerks.Find(old.Id) : null;
+                if (perk == null || !Follows(perk.Track))
+                {
+                    continue;
+                }
+                TrackState ts = tracks[(int)perk.Track];
+                int at = System.Array.IndexOf(Milestones, old.Milestone);
+                for (int k = 0; k < Milestones.Length; k++)
+                {
+                    int level = (Mathf.Max(0, at) + k) % Milestones.Length;
+                    if (ts.ChosenAt(level) == null)
+                    {
+                        ts.SetChosen(level, perk.Id);
+                        kept.Add(new LifeTraitRecord { Id = perk.Id, Milestone = Milestones[level], Cycle = old.Cycle });
+                        break;
+                    }
+                }
+            }
+            lifeTraits = kept;
+            pending.Clear();
+            milestonesReached = 0;
+            if (TryGetComponent(out Traits traits))
+            {
+                traits.GetTraitIds().RemoveAll(id => id != null && id.StartsWith("DupeLife_"));
+            }
+        }
+
+        /// <summary>Follows the two best-scoring tracks.</summary>
+        private void AssignTracks()
+        {
+            int first = -1, second = -1;
+            for (int t = 0; t < LifeTracks.Count; t++)
+            {
+                if (first < 0 || Better(t, first))
+                {
+                    second = first;
+                    first = t;
+                }
+                else if (second < 0 || Better(t, second))
+                {
+                    second = t;
+                }
+            }
+            trackA = first;
+            trackB = second;
+        }
+
+        /// <summary>
+        /// How well a track fits this Duplicant: <see cref="InterestWeight"/> per interest pointing to it, plus its recent
+        /// activity times <see cref="ActivityWeight"/>.
+        /// </summary>
+        public float Score(LifeTrack t)
+        {
+            if (!LifeTracks.Valid(t))
+            {
+                return 0f;
+            }
+            float score = (int)t < tracks.Count ? tracks[(int)t].Activity * ActivityWeight : 0f;
+            if (TryGetComponent(out MinionResume resume) && resume.AptitudeBySkillGroup != null)
+            {
+                foreach (Database.SkillGroup g in Db.Get().SkillGroups.resources)
+                {
+                    if (LifeTracks.OfSkillGroup(g.Id) == t && resume.AptitudeBySkillGroup.TryGetValue(g.IdHash, out float aptitude) && aptitude > 0f)
+                    {
+                        score += InterestWeight;
+                    }
+                }
+            }
+            return score;
+        }
+
+        /// <summary>Higher score first; a tie goes by a fixed shuffle of the tracks for each Duplicant, so it never flips.</summary>
+        private bool Better(int a, int b)
+        {
+            float sa = Score((LifeTrack)a), sb = Score((LifeTrack)b);
+            if (!Mathf.Approximately(sa, sb))
+            {
+                return sa > sb;
+            }
+            return TieBreak(a) > TieBreak(b);
+        }
+
+        private uint TieBreak(int t)
+        {
+            uint h = (uint)SocialLedger.IdOf(this) * 2654435761u;
+            h ^= (uint)(t + 1) * 40503u;
+            h ^= h >> 13;
+            return h * 2246822519u;
+        }
+
+        /// <summary>
+        /// The review every <see cref="ReviewCycles"/> cycles: the best outside track replaces the weaker followed one when
+        /// it scores <see cref="ReplaceMargin"/> more. The dropped track keeps its value and chosen perks for later; its
+        /// perks stop and its waiting cards go.
+        /// </summary>
+        private void Review()
+        {
+            nextReview = SocialLedger.Cycle + ReviewCycles;
+            int weak = Better(trackA, trackB) ? trackB : trackA;
+            int best = -1;
+            for (int t = 0; t < LifeTracks.Count; t++)
+            {
+                if (t != trackA && t != trackB && (best < 0 || Better(t, best)))
+                {
+                    best = t;
+                }
+            }
+            if (best < 0 || Score((LifeTrack)best) < Score((LifeTrack)weak) + ReplaceMargin)
+            {
+                return;
+            }
+            tracks[weak].Held = 0;
+            pending.RemoveAll(c => c.Track == weak);
+            if (weak == trackA)
+            {
+                trackA = best;
+            }
+            else
+            {
+                trackB = best;
+            }
+        }
+
+        // ---- Tracks: the day ----
+
+        /// <summary>Sums a day's events: good points per track, likes, and bad points (the pet peeve doubled).</summary>
+        private void SumDay(List<int> events, float[] good, out float like, out float bad)
+        {
+            int peeve = PetPeeveIndex();
+            like = 0f;
+            bad = 0f;
+            for (int t = 0; t < good.Length; t++)
+            {
+                good[t] = 0f;
+            }
+            foreach (int k in events)
+            {
+                LifeEvent e = (LifeEvent)k;
+                float v = LifeEvents.Value(e);
+                if (v < 0f)
+                {
+                    bad += k == peeve ? 2f * v : v;
+                }
+                else if (LifeEvents.IsLike(e))
+                {
+                    like += v;
+                }
+                else
+                {
+                    LifeTrack t = LifeEvents.TrackOf(e);
+                    if (LifeTracks.Valid(t))
+                    {
+                        good[(int)t] += v;
+                    }
+                }
+            }
+        }
+
+        private static float Gain(float good, float like, float bad)
+        {
+            float fed = good + like * LikeShare;
+            float gain = fed + bad * BadShare - (fed > 0f ? 0f : DecayPerIdleDay);
+            return Mathf.Clamp(gain, -DailyCap, DailyCap);
+        }
+
+        /// <summary>What today's events so far would add to a followed track at day end (0 for a track not followed).</summary>
+        public float TodayGain(LifeTrack t)
+        {
+            if (!Follows(t))
+            {
+                return 0f;
+            }
+            SumDay(today, goodScratch, out float like, out float bad);
+            return Gain(goodScratch[(int)t], like, bad);
+        }
+
+        /// <summary>Day end, Fulfilment on: moves the followed tracks and every track's activity, then the rewards.</summary>
+        private void CloseTracks()
+        {
+            EnsureTracks();
+            if (!LifeTracks.Valid((LifeTrack)trackA))
+            {
+                return;
+            }
+            SumDay(today, goodScratch, out float like, out float bad);
+            for (int t = 0; t < LifeTracks.Count; t++)
+            {
+                TrackState ts = tracks[t];
+                ts.Activity += (Mathf.Min(goodScratch[t], DailyCap) - ts.Activity) / ActivityDays;
+                if (t == trackA || t == trackB)
+                {
+                    ts.Value = Mathf.Clamp(ts.Value + Gain(goodScratch[t], like, bad), 0f, TrackMax);
+                }
+                trackLog.Add(ts.Value);
+            }
+            if (trackLog.Count > HistoryDays * LifeTracks.Count)
+            {
+                trackLog.RemoveRange(0, trackLog.Count - HistoryDays * LifeTracks.Count);
+            }
+            if (SocialLedger.Cycle >= nextReview)
+            {
+                Review();
+            }
+            UpdateRewards();
+        }
+
+        // ---- Rewards ----
+
+        /// <summary>After the tracks moved: Thriving, which perks are held, and new cards at a level reached with no card chosen.</summary>
         private void UpdateRewards()
         {
+            if (!LifeTracks.Valid((LifeTrack)trackA) || !LifeTracks.Valid((LifeTrack)trackB))
+            {
+                return;
+            }
+            fulfilment = (tracks[trackA].Value + tracks[trackB].Value) / 2f;
             if (!thriving && fulfilment >= ThrivingOn)
             {
                 thriving = true;
@@ -122,25 +480,111 @@ namespace DupeLife.Life
                 thriving = false;
             }
             UpdateThrivingEffect();
-            while (milestonesReached < Milestones.Length && fulfilment >= Milestones[milestonesReached])
+            UpdateLevels(trackA);
+            UpdateLevels(trackB);
+            SyncPerks();
+        }
+
+        private void UpdateLevels(int t)
+        {
+            TrackState ts = tracks[t];
+            for (int i = 0; i < Milestones.Length; i++)
             {
-                int at = Milestones[milestonesReached];
-                milestonesReached++;
-                Offer(at);
+                int level = Milestones[i];
+                if (ts.Value >= level)
+                {
+                    ts.SetHeld(i, true);
+                }
+                else if (ts.Value < level - PerkMargin)
+                {
+                    ts.SetHeld(i, false);
+                }
+                if (ts.Value >= level && ts.ChosenAt(i) == null && !pending.Exists(c => c.Track == t && c.Milestone == level))
+                {
+                    Offer(t, i);
+                }
             }
         }
 
         private void UpdateThrivingEffect()
         {
-            if (TryGetComponent(out Effects effects) && Db.Get().effects.TryGet(LifeTraits.ThrivingEffect) != null)
+            if (TryGetComponent(out Effects effects) && Db.Get().effects.TryGet(LifePerks.ThrivingEffect) != null)
             {
-                Set(effects, LifeTraits.ThrivingEffect, thriving);
+                Set(effects, LifePerks.ThrivingEffect, thriving);
             }
         }
 
-        private void Offer(int milestone)
+        private static void Set(Effects effects, string id, bool on)
         {
-            List<LifeCard> cards = DrawCards(milestone);
+            bool has = effects.HasEffect(id);
+            if (on && !has)
+            {
+                effects.Add(id, true);
+            }
+            else if (!on && has)
+            {
+                effects.Remove(id);
+            }
+        }
+
+        /// <summary>Adds the perk traits (and their tags) the record holds and removes the others. Fulfilment on only (the traits exist then).</summary>
+        private void SyncPerks()
+        {
+            if (!Options.Instance.Fulfilment || !TryGetComponent(out Traits traits))
+            {
+                return;
+            }
+            foreach (LifePerks.Perk p in LifePerks.All)
+            {
+                Trait trait = Db.Get().traits.TryGet(p.Id);
+                if (trait == null)
+                {
+                    continue;
+                }
+                bool want = Holds(p);
+                bool has = traits.HasTrait(trait);
+                if (want && !has)
+                {
+                    traits.Add(trait);
+                }
+                else if (!want && has)
+                {
+                    traits.Remove(trait);
+                }
+                if (p.Tag.IsValid)
+                {
+                    if (want)
+                    {
+                        gameObject.AddTag(p.Tag);
+                    }
+                    else
+                    {
+                        gameObject.RemoveTag(p.Tag);
+                    }
+                }
+            }
+        }
+
+        private bool Holds(LifePerks.Perk p)
+        {
+            if (!Follows(p.Track))
+            {
+                return false;
+            }
+            TrackState ts = tracks[(int)p.Track];
+            for (int i = 0; i < Milestones.Length; i++)
+            {
+                if (ts.ChosenAt(i) == p.Id)
+                {
+                    return ts.IsHeld(i);
+                }
+            }
+            return false;
+        }
+
+        private void Offer(int track, int levelIndex)
+        {
+            List<LifeCard> cards = DrawCards((LifeTrack)track, levelIndex);
             if (cards.Count == 0)
             {
                 return;
@@ -163,8 +607,8 @@ namespace DupeLife.Life
             {
                 return false;
             }
-            int milestone = cards[0].Milestone;
-            pending.RemoveAll(c => c.Milestone == milestone);
+            int track = cards[0].Track, level = cards[0].Milestone;
+            pending.RemoveAll(c => c.Track == track && c.Milestone == level);
             return Grant(cards[index]);
         }
 
@@ -179,156 +623,153 @@ namespace DupeLife.Life
 
         private bool Grant(LifeCard card)
         {
-            Trait trait = Db.Get().traits.TryGet(card.TraitId);
-            if (trait == null || !TryGetComponent(out Traits traits))
+            int level = System.Array.IndexOf(Milestones, card.Milestone);
+            if (level < 0 || card.Track < 0 || card.Track >= tracks.Count || tracks[card.Track].ChosenAt(level) != null)
             {
                 return false;
             }
-            if (!traits.HasTrait(trait))
-            {
-                traits.Add(trait);
-            }
+            tracks[card.Track].SetChosen(level, card.TraitId);
             lifeTraits.Add(new LifeTraitRecord { Id = card.TraitId, Milestone = card.Milestone, Cycle = SocialLedger.Cycle });
+            SyncPerks();
             return true;
-        }
-
-        private bool Owned(string traitId)
-        {
-            foreach (LifeTraitRecord t in lifeTraits)
-            {
-                if (t.Id == traitId)
-                {
-                    return true;
-                }
-            }
-            foreach (LifeCard c in pending)
-            {
-                if (c.TraitId == traitId)
-                {
-                    return true;
-                }
-            }
-            return TryGetComponent(out Traits traits) && traits.HasTrait(traitId);
         }
 
         // ---- Drawing the cards ----
 
         /// <summary>
-        /// Three cards for a milestone: the work done on most days, a like (favourite meal, else favourite pastime), the
-        /// bad event met on most days that a trait answers. Each only once met on <see cref="MinTimesForLike"/> days or
-        /// more; a missing kind is made up from the next work, like or bad event, then from the catalogue's order.
+        /// Up to three cards for a track's level: that track's perks not chosen at another level and of use to this
+        /// Duplicant, the one their record points to most first (work days in its skill groups plus days its events were
+        /// met), then the catalogue's order.
         /// </summary>
-        public List<LifeCard> DrawCards(int milestone)
+        public List<LifeCard> DrawCards(LifeTrack track, int levelIndex)
         {
-            List<LifeCard> first = new List<LifeCard>(CardsPerChoice);
-            List<LifeCard> spare = new List<LifeCard>();
-
-            List<Tally> works = new List<Tally>(workDays);
-            works.Sort((a, b) => b.Count.CompareTo(a.Count));
-            bool workTaken = false;
-            foreach (Tally w in works)
+            List<LifeCard> cards = new List<LifeCard>();
+            if (!LifeTracks.Valid(track) || levelIndex < 0 || levelIndex >= Milestones.Length)
             {
-                LifeTraits.Def def = TraitForWork(w.Id);
-                if (def == null || Owned(def.Id))
+                return cards;
+            }
+            EnsureTracks();
+            TrackState ts = (int)track < tracks.Count ? tracks[(int)track] : null;
+            List<KeyValuePair<int, LifeCard>> ranked = new List<KeyValuePair<int, LifeCard>>();
+            for (int i = 0; i < LifePerks.All.Length; i++)
+            {
+                LifePerks.Perk p = LifePerks.All[i];
+                if (p.Track != track || (ts != null && ts.HasChosen(p.Id)) || !LifePerks.Suits(p, gameObject))
                 {
                     continue;
                 }
-                LifeCard card = new LifeCard { TraitId = def.Id, KindValue = (int)LifeCardKind.Work, Subject = w.Id, Times = w.Count, Milestone = milestone };
-                if (!workTaken && w.Count >= MinTimesForLike)
-                {
-                    first.Add(card);
-                    workTaken = true;
-                }
-                else
-                {
-                    spare.Add(card);
-                }
+                LifeCard card = Reason(p);
+                card.Track = (int)track;
+                card.Milestone = Milestones[levelIndex];
+                ranked.Add(new KeyValuePair<int, LifeCard>(i, card));
             }
-
-            bool likeTaken = false;
-            AddLike(LifeTraits.LikeMeal, FavouriteMeal, milestone, first, spare, ref likeTaken);
-            AddLike(LifeTraits.LikePastime, FavouritePastime, milestone, first, spare, ref likeTaken);
-
-            List<LifeTraits.Def> stings = new List<LifeTraits.Def>();
-            foreach (LifeTraits.Def d in LifeTraits.All)
+            ranked.Sort((a, b) => a.Value.Times != b.Value.Times ? b.Value.Times.CompareTo(a.Value.Times) : a.Key.CompareTo(b.Key));
+            for (int i = 0; i < ranked.Count && cards.Count < CardsPerChoice; i++)
             {
-                if (d.Kind == LifeCardKind.Sting && !Owned(d.Id) && DaysMet(d.Sting) > 0)
-                {
-                    stings.Add(d);
-                }
+                cards.Add(ranked[i].Value);
             }
-            stings.Sort((a, b) => DaysMet(b.Sting).CompareTo(DaysMet(a.Sting)));
-            for (int i = 0; i < stings.Count; i++)
-            {
-                LifeTraits.Def d = stings[i];
-                LifeCard card = new LifeCard { TraitId = d.Id, KindValue = (int)LifeCardKind.Sting, Subject = ((int)d.Sting).ToString(), Times = DaysMet(d.Sting), Milestone = milestone };
-                (i == 0 && card.Times >= MinTimesForLike ? first : spare).Add(card);
-            }
-
-            foreach (LifeCard c in spare)
-            {
-                if (first.Count >= CardsPerChoice)
-                {
-                    break;
-                }
-                first.Add(c);
-            }
-            foreach (LifeTraits.Def d in LifeTraits.All)
-            {
-                if (first.Count >= CardsPerChoice)
-                {
-                    break;
-                }
-                if (!Owned(d.Id) && !first.Exists(c => c.TraitId == d.Id) && Suits(d))
-                {
-                    first.Add(new LifeCard { TraitId = d.Id, KindValue = (int)LifeCardKind.Other, Subject = "", Times = 0, Milestone = milestone });
-                }
-            }
-            return first;
+            return cards;
         }
 
-        private void AddLike(string like, Tally favourite, int milestone, List<LifeCard> first, List<LifeCard> spare, ref bool taken)
+        /// <summary>A card for the perk with its reason: the work or event of the record behind it most, and the days in all.</summary>
+        private LifeCard Reason(LifePerks.Perk p)
         {
-            if (favourite == null)
+            LifeCard card = new LifeCard { TraitId = p.Id, KindValue = (int)LifeCardKind.Other, Subject = "" };
+            int top = 0;
+            foreach (string g in p.Groups)
             {
-                return;
-            }
-            foreach (LifeTraits.Def d in LifeTraits.All)
-            {
-                if (d.Kind == LifeCardKind.Like && d.Like == like && !Owned(d.Id) && Suits(d))
+                int days = 0;
+                foreach (Tally w in workDays)
                 {
-                    LifeCard card = new LifeCard { TraitId = d.Id, KindValue = (int)LifeCardKind.Like, Subject = favourite.Id, Times = favourite.Count, Milestone = milestone };
-                    (taken ? spare : first).Add(card);
-                    taken = true;
-                    return;
+                    if (w.Id == g)
+                    {
+                        days = w.Count;
+                    }
+                }
+                card.Times += days;
+                if (days > top)
+                {
+                    top = days;
+                    card.KindValue = (int)LifeCardKind.Work;
+                    card.Subject = g;
                 }
             }
-        }
-
-        private static LifeTraits.Def TraitForWork(string skillGroup)
-        {
-            foreach (LifeTraits.Def d in LifeTraits.All)
+            foreach (LifeEvent e in p.Events)
             {
-                if (d.Kind == LifeCardKind.Work && d.SkillGroup == skillGroup)
+                int days = DaysMet(e);
+                card.Times += days;
+                if (days > top)
                 {
-                    return d;
+                    top = days;
+                    card.KindValue = (int)LifeCardKind.Event;
+                    card.Subject = ((int)e).ToString();
                 }
             }
-            return null;
+            return card;
         }
 
-        /// <summary>A trait that would do nothing for this Duplicant is never offered (a Bionic does not eat).</summary>
-        private bool Suits(LifeTraits.Def d) => d.Like != LifeTraits.LikeMeal || Db.Get().Attributes.FoodExpectation.Lookup(this) != null;
+        // ---- Tests ----
 
-        /// <summary>Tests: puts the meter at <paramref name="value"/> and applies the rewards, as a closed day would.</summary>
-        public void SetFulfilmentForTest(float value)
+        /// <summary>Tests: puts a track at <paramref name="value"/> and applies the rewards, as a closed day would.</summary>
+        public void SetTrackForTest(LifeTrack t, float value)
         {
-            fulfilment = UnityEngine.Mathf.Clamp(value, 0f, FulfilmentMax);
+            EnsureTracks();
+            tracks[(int)t].Value = Mathf.Clamp(value, 0f, TrackMax);
             UpdateRewards();
+        }
+
+        /// <summary>Tests: follows these two tracks.</summary>
+        public void FollowForTest(LifeTrack a, LifeTrack b)
+        {
+            EnsureTracks();
+            trackA = (int)a;
+            trackB = (int)b;
+            UpdateRewards();
+        }
+
+        public void SetActivityForTest(LifeTrack t, float activity)
+        {
+            EnsureTracks();
+            tracks[(int)t].Activity = activity;
+        }
+
+        /// <summary>Tests: runs the review now, as if its cycle had come.</summary>
+        public void ReviewForTest()
+        {
+            EnsureTracks();
+            Review();
+            UpdateRewards();
+        }
+
+        /// <summary>Tests: makes the record an M4 one (the single meter, these life traits earned at these milestones) and moves it to tracks.</summary>
+        public void MoveFromMeterForTest(float meter, string[] traitIds, int[] atMilestones)
+        {
+            tracksVersion = 0;
+            trackA = trackB = -1;
+            tracks.Clear();
+            pending.Clear();
+            fulfilment = meter;
+            milestonesReached = atMilestones.Length;
+            lifeTraits = new List<LifeTraitRecord>();
+            for (int i = 0; i < traitIds.Length; i++)
+            {
+                lifeTraits.Add(new LifeTraitRecord { Id = traitIds[i], Milestone = atMilestones[i], Cycle = SocialLedger.Cycle });
+            }
+            EnsureTracks();
         }
 
         private void CopyFulfilmentFrom(LifeRecord other)
         {
+            tracksVersion = other.tracksVersion;
+            tracks = new List<TrackState>();
+            foreach (TrackState t in other.tracks ?? tracks)
+            {
+                tracks.Add(t.Copy());
+            }
+            trackA = other.trackA;
+            trackB = other.trackB;
+            nextReview = other.nextReview;
+            trackLog = Copy(other.trackLog);
             thriving = other.thriving;
             milestonesReached = other.milestonesReached;
             pending = new List<LifeCard>();
@@ -347,6 +788,10 @@ namespace DupeLife.Life
 
         private void ResetFulfilmentForTest()
         {
+            tracksVersion = 0;
+            tracks.Clear();
+            trackA = trackB = -1;
+            trackLog.Clear();
             thriving = false;
             milestonesReached = 0;
             pending.Clear();
@@ -354,27 +799,77 @@ namespace DupeLife.Life
             workDays.Clear();
             todayWork.Clear();
             UpdateThrivingEffect();
+            SyncPerks();
         }
     }
 
-    /// <summary>One card of a life-trait choice and why it was drawn ("Mined on 96 days", "Ate Barbeque 14 times").</summary>
+    /// <summary>One track of a record: its value, its recent activity, the perk chosen at each level and the levels held.</summary>
+    [SerializationConfig(MemberSerialization.OptIn)]
+    public sealed class TrackState
+    {
+        [Serialize] public float Value;
+        /// <summary>Average daily good points lately (0 to 3).</summary>
+        [Serialize] public float Activity;
+        /// <summary>The perk id chosen at each level (33, 66, 100); empty when none.</summary>
+        [Serialize] public List<string> Chosen = new List<string>();
+        /// <summary>Levels held, one bit per level.</summary>
+        [Serialize] public int Held;
+
+        public string ChosenAt(int level) => Chosen != null && level >= 0 && level < Chosen.Count && !string.IsNullOrEmpty(Chosen[level]) ? Chosen[level] : null;
+
+        public bool HasChosen(string id) => Chosen != null && Chosen.Contains(id);
+
+        public void SetChosen(int level, string id)
+        {
+            Chosen ??= new List<string>();
+            while (Chosen.Count <= level)
+            {
+                Chosen.Add("");
+            }
+            Chosen[level] = id;
+        }
+
+        public bool IsHeld(int level) => (Held & (1 << level)) != 0;
+
+        public void SetHeld(int level, bool on) => Held = on ? Held | (1 << level) : Held & ~(1 << level);
+
+        public TrackState Copy() => new TrackState { Value = Value, Activity = Activity, Chosen = Chosen == null ? new List<string>() : new List<string>(Chosen), Held = Held };
+    }
+
+    /// <summary>What a perk card's reason is drawn from.</summary>
+    public enum LifeCardKind
+    {
+        /// <summary>Work days in a skill group (Subject: the group id).</summary>
+        Work = 0,
+        /// <summary>M4 only: a like.</summary>
+        Like = 1,
+        /// <summary>Days an event was met (Subject: the event's number).</summary>
+        Event = 2,
+        /// <summary>Nothing in the record yet.</summary>
+        Other = 3,
+    }
+
+    /// <summary>One card of a perk choice and why it was drawn ("Mined on 96 days", "Woken by the light on 9 days").</summary>
     [SerializationConfig(MemberSerialization.OptIn)]
     public sealed class LifeCard
     {
         [Serialize] public string TraitId;
         [Serialize] public int KindValue;
-        /// <summary>Work: the skill group id; like: the food prefab id or recreation effect id; sting: the bad event's number.</summary>
+        /// <summary>Work: the skill group id; event: the event's number.</summary>
         [Serialize] public string Subject;
-        /// <summary>Days (work, sting) or times (like) behind the card.</summary>
+        /// <summary>Days behind the card.</summary>
         [Serialize] public int Times;
+        /// <summary>The level (33, 66 or 100).</summary>
         [Serialize] public int Milestone;
+        /// <summary>The track (<see cref="LifeTrack"/>).</summary>
+        [Serialize] public int Track;
 
         public LifeCardKind Kind => (LifeCardKind)KindValue;
 
-        public LifeCard Copy() => new LifeCard { TraitId = TraitId, KindValue = KindValue, Subject = Subject, Times = Times, Milestone = Milestone };
+        public LifeCard Copy() => new LifeCard { TraitId = TraitId, KindValue = KindValue, Subject = Subject, Times = Times, Milestone = Milestone, Track = Track };
     }
 
-    /// <summary>A life trait earned: which, at which milestone, on which cycle.</summary>
+    /// <summary>A perk chosen: which, at which level, on which cycle.</summary>
     [SerializationConfig(MemberSerialization.OptIn)]
     public sealed class LifeTraitRecord
     {

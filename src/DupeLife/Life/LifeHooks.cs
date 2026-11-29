@@ -34,6 +34,7 @@ namespace DupeLife.Life
         private const float RestedStamina = 95f;
 
         private static readonly HashedString StressConcern = "StressConcern";
+        private const string ResearchGroup = "Research";
         private static readonly HashSet<string> CookingStations = new HashSet<string>
         {
             CookingStationConfig.ID, GourmetCookingStationConfig.ID, MicrobeMusherConfig.ID, DeepfryerConfig.ID, SmokerConfig.ID,
@@ -142,11 +143,11 @@ namespace DupeLife.Life
             AddRecord(__result);
             try
             {
-                // Thriving's skill-experience bonus needs the attribute on every Duplicant before effects are restored.
-                if (Options.Instance.Fulfilment && LifeTraits.SkillExperience != null && __result.TryGetComponent(out Modifiers modifiers)
-                    && !modifiers.initialAttributes.Contains(LifeTraits.SkillExperienceId))
+                // Thriving's and Quick Study's skill-experience bonus needs the attribute on every Duplicant before effects are restored.
+                if (Options.Instance.Fulfilment && LifePerks.SkillExperience != null && __result.TryGetComponent(out Modifiers modifiers)
+                    && !modifiers.initialAttributes.Contains(LifePerks.SkillExperienceId))
                 {
-                    modifiers.initialAttributes.Add(LifeTraits.SkillExperienceId);
+                    modifiers.initialAttributes.Add(LifePerks.SkillExperienceId);
                 }
             }
             catch (Exception e)
@@ -155,7 +156,7 @@ namespace DupeLife.Life
             }
         }
 
-        /// <summary>The colony's life-trait standing order: added while Fulfilment is on, else kept where a save holds one.</summary>
+        /// <summary>The colony's perk standing order: added while Fulfilment is on, else kept where a save holds one.</summary>
         private static void SaveGame_Postfix(SaveGame __instance)
         {
             try
@@ -625,7 +626,8 @@ namespace DupeLife.Life
                         break;
                     case ToiletWorkableUse _: r.NoteToilet(__instance.PrefabID().Name); break;
                     case Harvestable _: r.Add(LifeEvent.Harvested); break;
-                    case Tinkerable _: r.Add(LifeEvent.Tinkered); break;
+                    case Tinkerable tinkerable: r.Add(tinkerable.addedEffect == "FarmTinker" ? LifeEvent.TendedPlants : LifeEvent.Tinkered); break;
+                    case DoctorStationDoctorWorkable _: r.Add(LifeEvent.Doctored); break;
                     case MassageTable _: r.Add(LifeEvent.Massage); break;
                     case OilChangerWorkableUse _: r.Add(LifeEvent.FreshOil); break;
                     case GunkEmptierWorkable _: r.Add(LifeEvent.EmptiedGunk); break;
@@ -670,7 +672,10 @@ namespace DupeLife.Life
             }
         }
 
-        /// <summary>Started work: anyone already working a few cells away works side by side with them.</summary>
+        /// <summary>
+        /// Started work: anyone already working a few cells away works side by side with them. Research is counted here:
+        /// a research station's work never completes (its work time is endless).
+        /// </summary>
         private static void StartWork_Postfix(Workable __instance, WorkerBase worker_to_start)
         {
             try
@@ -679,6 +684,11 @@ namespace DupeLife.Life
                 if (r == null)
                 {
                     return;
+                }
+                if (__instance.skillExperienceSkillGroup == ResearchGroup)
+                {
+                    r.Add(LifeEvent.Researched);
+                    r.NoteWorkGroup(ResearchGroup);
                 }
                 int cell = Grid.PosToCell(worker_to_start);
                 if (!Grid.IsValidCell(cell))
@@ -748,7 +758,10 @@ namespace DupeLife.Life
             }
         }
 
-        /// <summary>A passer-by reacted to a stressed Duplicant with concern: the stressed one was comforted.</summary>
+        /// <summary>
+        /// A passer-by reacted to a stressed Duplicant with concern: the stressed one was comforted, the passer-by
+        /// comforted someone, and a Comforter takes some of the stress away.
+        /// </summary>
         private static void ReactableBegin_Postfix(Reactable __instance, GameObject reactor)
         {
             try
@@ -756,12 +769,23 @@ namespace DupeLife.Life
                 if (LifeRecord.Running && __instance.id == StressConcern && reactor != null && __instance.gameObject != null
                     && reactor != __instance.gameObject && reactor.HasTag(GameTags.BaseMinion))
                 {
-                    LifeRecord.Note(__instance.gameObject, LifeEvent.Comforted, reactor);
+                    Comfort(__instance.gameObject, reactor);
                 }
             }
             catch (Exception e)
             {
                 Log.WarnOnce("Life.Reactable", e);
+            }
+        }
+
+        /// <summary>A Duplicant showed concern for a stressed one.</summary>
+        public static void Comfort(GameObject stressed, GameObject comforter)
+        {
+            LifeRecord.Note(stressed, LifeEvent.Comforted, comforter);
+            LifeRecord.Note(comforter, LifeEvent.ComfortedSomeone, stressed);
+            if (Options.Instance.Fulfilment && comforter.HasTag(LifePerks.ComforterTag))
+            {
+                Db.Get().Amounts.Stress.Lookup(stressed)?.ApplyDelta(-LifePerks.ComforterStress);
             }
         }
 

@@ -19,7 +19,7 @@ namespace DupeLife.Core
 
         public static Options Instance { get; private set; } = new Options();
 
-        /// <summary>Ties, moments and their morale effects (the social ledger and its hooks).</summary>
+        /// <summary>Ties and moments (the social ledger and its hooks). No morale effects.</summary>
         [JsonProperty] public bool Social { get; set; } = true;
 
         /// <summary>The Life tab in a Duplicant's details panel.</summary>
@@ -32,14 +32,15 @@ namespace DupeLife.Core
         [JsonProperty] public bool Affinity { get; set; } = true;
 
         /// <summary>
-        /// Each Duplicant's days: the day's good and bad events, the daily score, its last 20 cycles, likes and the pet
-        /// peeve, adding up to Fulfilment, and its rewards: Thriving (+10 % skill experience, overjoyed more easily) and
-        /// three life traits. Off at load, the rewards are not registered, so they stop applying; earned traits and the
-        /// record stay in the save and apply again when it is back on.
+        /// Each Duplicant's days: the day's good and bad events, likes and the pet peeve, feeding the two Fulfilment tracks
+        /// they follow (of six), and the rewards: perks at 33, 66 and 100 on each track while it holds the level, and
+        /// Thriving (+10 % skill experience, overjoyed more easily). Never morale. Off at load, the perks and Thriving are
+        /// not registered, so they stop applying; the record keeps its tracks and chosen perks, which apply again when it
+        /// is back on.
         /// </summary>
         [JsonProperty] public bool Fulfilment { get; set; } = true;
 
-        /// <summary>The Social need: "Well socialised" (+1 morale) and "Lonely" (-1 after days alone).</summary>
+        /// <summary>The Social need: filled by time with others, drained each cycle; well socialised or lonely days feed the Company track. No morale.</summary>
         [JsonProperty] public bool SocialNeed { get; set; } = true;
 
         /// <summary>A room with exactly two Comfy Beds owned by two partners counts as a Private Bedroom. Needs <see cref="Social"/>.</summary>

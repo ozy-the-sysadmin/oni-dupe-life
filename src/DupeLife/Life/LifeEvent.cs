@@ -83,12 +83,27 @@ namespace DupeLife.Life
         GunkTrouble = 71,           // B31
         WaterDamage = 72,           // B32
         MosquitoBite = 73,          // B33
+
+        // ---- Added with the tracks (good, then bad) ----
+        SleptBesidePartner = 74,    // shared bed or one room with the partner
+        ComfortedSomeone = 75,      // G23, the one who showed concern
+        Researched = 76,            // G36: worked at a research station
+        TriedNewFood = 77,          // a meal never eaten before
+        TriedNewPastime = 78,       // a recreation never used before
+        TendedPlants = 79,          // G31 (farm tinker; G32 stays Tinkered)
+        Doctored = 80,              // treated a patient
+        Danced = 81,                // G7: the Jukebot
+        WellSocialised = 82,        // the Social need high at day end
+        PrintDay = 83,              // print-day anniversary
+        Lonely = 84,                // the Social need low for days
+        RanIntoRival = 85,          // B42
+        FriendDied = 86,            // a friend or the partner died (highlight)
     }
 
-    /// <summary>What each event is worth to the daily score and to the Social need, and its text.</summary>
+    /// <summary>What each event is worth to the daily score, to the Social need and to which track, and its text.</summary>
     internal static class LifeEvents
     {
-        public const int Count = 74;
+        public const int Count = 87;
 
         /// <summary>Daily-score value: small 0.5, normal 1; negative for bad events.</summary>
         private static readonly float[] Values = new float[Count]
@@ -103,7 +118,38 @@ namespace DupeLife.Life
             -1f, -1f, -1f, -0.5f, -1f, -0.5f, -0.5f, -0.5f, -0.5f, -1f,
             -0.5f, -0.5f, -0.5f, -0.5f, -1f, -0.5f, -0.5f, -1f, -1f, -0.5f,
             -0.5f, -0.5f, -0.5f, -0.5f, -0.5f, -1f, -1f, -0.5f, -0.5f,
+            // Good 74-83
+            1f, 1f, 1f, 1f, 1f, 0.5f, 1f, 0.5f, 0.5f, 1f,
+            // Bad 84-86
+            -1f, -0.5f, -1f,
         };
+
+        private const LifeTrack Cr = LifeTrack.Craft, Cf = LifeTrack.Comfort, Co = LifeTrack.Company, Di = LifeTrack.Discovery,
+            Ca = LifeTrack.Care, Ex = LifeTrack.Expression, No = LifeTrack.None;
+
+        /// <summary>The track a good event feeds (None for bad events and likes, which feed both followed tracks).</summary>
+        private static readonly LifeTrack[] Tracks = new LifeTrack[Count]
+        {
+            // Good 0-44
+            Cf, Cf, Cf, Cf, Cf, Cf, Cf, Cf, Cf, Co,
+            Co, Co, Cf, Cf, Cf, Ex, Cr, Cr, Cr, Co,
+            Cr, Co, Co, Co, Cf, Cf, Ex, Co, Co, Ca,
+            Ca, Cr, Ex, Cr, Ex, Ca, Di, Cf, Cf, Di,
+            Di, Co, Cr, No, No,
+            // Bad 45-73
+            No, No, No, No, No, No, No, No, No, No,
+            No, No, No, No, No, No, No, No, No, No,
+            No, No, No, No, No, No, No, No, No,
+            // Good 74-83
+            Co, Co, Di, Di, Di, Ca, Ca, Ex, Co, Co,
+            // Bad 84-86
+            No, No, No,
+        };
+
+        public static LifeTrack TrackOf(LifeEvent e) => Valid(e) ? Tracks[(int)e] : LifeTrack.None;
+
+        /// <summary>Getting a like (the favourite meal or pastime) feeds both followed tracks a little.</summary>
+        public static bool IsLike(LifeEvent e) => e == LifeEvent.AteFavouriteMeal || e == LifeEvent.EnjoyedFavouritePastime;
 
         public static float Value(LifeEvent e) => Valid(e) ? Values[(int)e] : 0f;
 
@@ -214,6 +260,19 @@ namespace DupeLife.Life
                 case LifeEvent.GunkTrouble: return Text.LifeGunkTrouble;
                 case LifeEvent.WaterDamage: return Text.LifeWaterDamage;
                 case LifeEvent.MosquitoBite: return Text.LifeMosquitoBite;
+                case LifeEvent.SleptBesidePartner: return Text.LifeSleptBesidePartner;
+                case LifeEvent.ComfortedSomeone: return Text.LifeComfortedSomeone;
+                case LifeEvent.Researched: return Text.LifeResearched;
+                case LifeEvent.TriedNewFood: return Text.LifeTriedNewFood;
+                case LifeEvent.TriedNewPastime: return Text.LifeTriedNewPastime;
+                case LifeEvent.TendedPlants: return Text.LifeTendedPlants;
+                case LifeEvent.Doctored: return Text.LifeDoctored;
+                case LifeEvent.Danced: return Text.LifeDanced;
+                case LifeEvent.WellSocialised: return Text.LifeWellSocialised;
+                case LifeEvent.PrintDay: return Text.LifePrintDay;
+                case LifeEvent.Lonely: return Text.LifeLonely;
+                case LifeEvent.RanIntoRival: return Text.LifeRanIntoRival;
+                case LifeEvent.FriendDied: return Text.LifeFriendDied;
                 default: return e.ToString();
             }
         }

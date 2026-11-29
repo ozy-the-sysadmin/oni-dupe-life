@@ -47,27 +47,6 @@ namespace DupeLife.Social
         public const float PartnerForm = 70f;
         public const float PartnerHold = 50f;
 
-        // ---- Presence (checked every 4 s) ----
-        /// <summary>Presence effects are refreshed while their condition holds and last this long after.</summary>
-        public const float PresenceEffectSeconds = 30f;
-        public const float CompanyMorale = 1f;
-        public const float PartnerCompanyMorale = 2f;
-        public const float FrictionMorale = -1f;
-        /// <summary>Partners asleep in the same room: a meaningful bonus for the next cycle.</summary>
-        public const float SleptBesideMorale = 3f;
-        public const float SleptBesideCycles = 1f;
-        /// <summary>Partners on different worlds for longer than this start missing each other.</summary>
-        public const float MissingAfterCycles = 3f;
-        public const float MissingMorale = -2f;
-        public const float GriefMorale = -3f;
-        public const float BereavedMorale = -5f;
-        public const float GriefCycles = 3f;
-        public const float PrintDayMorale = 2f;
-
-        // ---- Social need (its levels are in LifeRecord.Social.cs) ----
-        public const float WellSocialisedMorale = 1f;
-        public const float LonelyMorale = -1f;
-
         // ---- Affinity at breaks (Affinity.cs) ----
         /// <summary>Path cost of one cell of walking for a Duplicant (the game's floor step costs 10).</summary>
         public const int PathCostPerCell = 10;

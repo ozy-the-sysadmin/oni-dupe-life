@@ -105,6 +105,14 @@ namespace DupeLife.Social
             if (!happy)
             {
                 weight *= 1f - p.Compatibility * Tuning.DisagreementCompatibility;
+                if (Options.Instance.Fulfilment && (talker.HasTag(Life.LifePerks.EasygoingTag) || listener.HasTag(Life.LifePerks.EasygoingTag)))
+                {
+                    weight *= 1f - Life.LifePerks.EasygoingShare;
+                }
+            }
+            else if (Options.Instance.Fulfilment && (talker.HasTag(Life.LifePerks.FastFriendsTag) || listener.HasTag(Life.LifePerks.FastFriendsTag)))
+            {
+                weight *= 1f + Life.LifePerks.FastFriendsShare;
             }
             float target = happy ? Tuning.MoodCap : -Tuning.MoodCap;
             p.Mood += (target - p.Mood) * Tuning.MoodStep * weight;
@@ -156,7 +164,7 @@ namespace DupeLife.Social
             return true;
         }
 
-        /// <summary>A Duplicant died: friends and partners grieve; the dead one's pairs are dropped.</summary>
+        /// <summary>A Duplicant died: friends and partners grieve (a bad day, and a log line); the dead one's pairs are dropped.</summary>
         public void OnDied(MinionIdentity dead)
         {
             int id = IdOf(dead);
@@ -174,7 +182,7 @@ namespace DupeLife.Social
                 }
                 if ((p.Tie == Tie.Friend || p.Tie == Tie.BestFriend || p.Tie == Tie.Partner) && live.TryGetValue(p.Other(id), out MinionIdentity survivor) && survivor != null)
                 {
-                    SocialEffects.Add(survivor, p.Tie == Tie.Partner ? SocialEffects.Bereaved : SocialEffects.Grieving);
+                    Life.LifeRecord.Note(survivor.gameObject, Life.LifeEvent.FriendDied);
                     AddLog(LogKind.Grief, survivor.GetProperName(), dead.GetProperName());
                 }
                 byKey.Remove(PairData.Key(p.A, p.B));
