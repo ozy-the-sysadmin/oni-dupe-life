@@ -1,5 +1,3 @@
-using System;
-using DupeLife.Core;
 using UnityEngine;
 
 namespace DupeLife.Places
@@ -117,22 +115,6 @@ namespace DupeLife.Places
             symbol = null;
             part = 0;
             return false;
-        }
-
-        /// <summary>Refreshes the pillow of a bed whose skin changed.</summary>
-        internal static void OnSkinChanged(BuildingFacade __instance)
-        {
-            try
-            {
-                if (__instance.TryGetComponent(out SharedBed bed))
-                {
-                    bed.RefreshPillow();
-                }
-            }
-            catch (Exception e)
-            {
-                Log.WarnOnce("SharedBedPillow.OnSkinChanged", e);
-            }
         }
     }
 }

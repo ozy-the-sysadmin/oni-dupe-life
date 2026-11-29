@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using DupeLife.Core;
 using HarmonyLib;
 using KSerialization;
@@ -16,11 +17,23 @@ namespace DupeLife.Places
     public sealed class SharedBed : KMonoBehaviour
     {
         /// <summary>
-        /// Where each sleeper's anim is drawn, from the bed's origin cell: heads at opposite ends, feet meeting in the
-        /// middle. A faces right (the game's default), B faces left.
+        /// Default sleeper spacing: the bed's centre (cells from its origin cell), each anim 0.15 cell from it, so the
+        /// feet just meet.
         /// </summary>
-        public static readonly Vector3 SideAOffset = new Vector3(0.65f, 0f, 0f);
-        public static readonly Vector3 SideBOffset = new Vector3(0.35f, 0f, 0f);
+        private static readonly Spacing DefaultSpacing = new Spacing(0.5f, 0.15f);
+
+        /// <summary>
+        /// Skins whose opening is narrower than the bed or off its centre, by facade id: the sleepers lie where the
+        /// opening is, closer together (feet overlapping), so both heads stay inside. A negative spread crosses the anchors.
+        /// </summary>
+        private static readonly Dictionary<string, Spacing> SkinSpacing = new Dictionary<string, Spacing>
+        {
+            { "LuxuryBed_rocket", new Spacing(0.9f, -0.085f) },
+            { "permit_elegantbed_hatch", new Spacing(0.7f, 0.1f) },
+            { "permit_elegantbed_hatch_c2", new Spacing(0.7f, 0.1f) },
+            { "permit_elegantbed_submarine", new Spacing(0.65f, 0.15f) },
+            { "LuxuryBed_rubiks", new Spacing(0.6f, 0.15f) },
+        };
 
         private static readonly Action<object, object> OnRefreshUserMenuDelegate = (bed, _) => ((SharedBed)bed).OnRefreshUserMenu();
 
@@ -33,6 +46,23 @@ namespace DupeLife.Places
 
         public Ownable SideB => sideB;
 
+        /// <summary>
+        /// Where each sleeper's anim is drawn, from the bed's origin cell: heads at opposite ends, feet towards the
+        /// middle. A faces right (the game's default), B faces left.
+        /// </summary>
+        public Vector3 SideAOffset => new Vector3(CurrentSpacing.Centre + CurrentSpacing.Spread, 0f, 0f);
+
+        public Vector3 SideBOffset => new Vector3(CurrentSpacing.Centre - CurrentSpacing.Spread, 0f, 0f);
+
+        private Spacing CurrentSpacing
+        {
+            get
+            {
+                string skin = GetComponent<BuildingFacade>()?.CurrentFacade;
+                return skin != null && SkinSpacing.TryGetValue(skin, out Spacing spacing) ? spacing : DefaultSpacing;
+            }
+        }
+
         public static void Install(Harmony harmony)
         {
             Patching.Apply(harmony, AccessTools.Method(typeof(LuxuryBedConfig), nameof(LuxuryBedConfig.DoPostConfigureComplete)),
@@ -40,7 +70,7 @@ namespace DupeLife.Places
             Patching.Apply(harmony, AccessTools.Method(typeof(Workable), nameof(Workable.GetWorkOffset)), "Workable.GetWorkOffset",
                 typeof(SharedBed), postfix: nameof(GetWorkOffset_Postfix));
             Patching.Apply(harmony, AccessTools.Method(typeof(BuildingFacade), nameof(BuildingFacade.ChangeBuilding)), "BuildingFacade.ChangeBuilding",
-                typeof(SharedBedPillow), postfix: nameof(SharedBedPillow.OnSkinChanged));
+                typeof(SharedBed), postfix: nameof(ChangeBuilding_Postfix));
             Patching.Apply(harmony, AccessTools.Method(typeof(Def), nameof(Def.GetUISprite), new[] { typeof(object), typeof(string), typeof(bool) }),
                 "Def.GetUISprite", typeof(SharedBed), prefix: nameof(GetUISprite_Prefix));
         }
@@ -106,6 +136,45 @@ namespace DupeLife.Places
             }
         }
 
+        /// <summary>A new skin: its pillow, and sleepers already lying down moved to its spacing.</summary>
+        private void OnSkinChanged()
+        {
+            RefreshPillow();
+            MoveSleeper(GetComponent<Sleepable>().worker, SideAOffset);
+            MoveSleeper(GetComponent<DefragmentationZone>()?.worker, SideAOffset);
+            if (sideB != null)
+            {
+                MoveSleeper(sideB.GetComponent<Sleepable>().worker, SideBOffset);
+                MoveSleeper(sideB.GetComponent<DefragmentationZone>()?.worker, SideBOffset);
+            }
+        }
+
+        /// <summary>Redraws a sleeper at a new offset; one lying at the vanilla spot (bed not shared then) stays there.</summary>
+        private static void MoveSleeper(WorkerBase worker, Vector3 offset)
+        {
+            if (!(worker is StandardWorker sleeper) || sleeper.workAnimOffset == Vector3.zero)
+            {
+                return;
+            }
+            sleeper.GetComponent<KAnimControllerBase>().Offset += offset - sleeper.workAnimOffset;
+            sleeper.workAnimOffset = offset;
+        }
+
+        private static void ChangeBuilding_Postfix(BuildingFacade __instance)
+        {
+            try
+            {
+                if (__instance.TryGetComponent(out SharedBed bed))
+                {
+                    bed.OnSkinChanged();
+                }
+            }
+            catch (Exception e)
+            {
+                Log.WarnOnce("SharedBed.ChangeBuilding", e);
+            }
+        }
+
         /// <summary>Side B shows its bed's icon (the prefab's, for side B's own prefab), as the game does for table seats.</summary>
         private static void GetUISprite_Prefix(ref object item)
         {
@@ -133,12 +202,25 @@ namespace DupeLife.Places
             {
                 if (__instance.TryGetComponent(out SharedBed bed) && bed.IsShared)
                 {
-                    __result = SideAOffset;
+                    __result = bed.SideAOffset;
                 }
             }
             catch (Exception e)
             {
                 Log.WarnOnce("SharedBed.GetWorkOffset", e);
+            }
+        }
+
+        /// <summary>Where the two sleepers lie: the point between their anims and how far each is from it, in cells.</summary>
+        private readonly struct Spacing
+        {
+            public readonly float Centre;
+            public readonly float Spread;
+
+            public Spacing(float centre, float spread)
+            {
+                Centre = centre;
+                Spread = spread;
             }
         }
     }

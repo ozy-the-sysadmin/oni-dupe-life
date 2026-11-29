@@ -217,8 +217,8 @@ namespace ToolkitTests
             bool aLeft = a.GetComponent<Facing>().GetFacing(), bLeft = b.GetComponent<Facing>().GetFacing();
             o.Append("  A anim x ").Append(K(ax)).Append(aLeft ? " facing left" : " facing right")
                 .Append(", B anim x ").Append(K(bx)).Append(bLeft ? " facing left" : " facing right").Append(" (from the origin cell centre)\n");
-            r.Near(SharedBed.SideAOffset.x, ax, 0.02f, "A drawn at side A's spot");
-            r.Near(SharedBed.SideBOffset.x, bx, 0.02f, "B drawn at side B's spot");
+            r.Near(shared.SideAOffset.x, ax, 0.02f, "A drawn at side A's spot");
+            r.Near(shared.SideBOffset.x, bx, 0.02f, "B drawn at side B's spot");
             r.Check(aLeft != bLeft, "they face opposite ways (heads at opposite ends)");
 
             Room room = RoomAt();
@@ -317,6 +317,13 @@ namespace ToolkitTests
             yield return Kit.Frames(5);
             o.Append("  skin ").Append(id).Append(": ").Append(bed.GetComponent<KBatchedAnimController>().AnimFiles[0].name)
                 .Append(HasPillow() ? ", second pillow shown" : ", no second pillow").Append('\n');
+            SharedBed shared = bed.GetComponent<SharedBed>();
+            if (a != null && b != null && SleepsOn(a, bed) && SleepsOn(b, shared.SideB.gameObject))
+            {
+                float x0 = Grid.CellToPosCBC(L(4, 1), Grid.SceneLayer.Move).x;
+                r.Near(shared.SideAOffset.x, a.GetComponent<KBatchedAnimController>().PositionIncludingOffset.x - x0, 0.02f, "A moved to the skin's spacing");
+                r.Near(shared.SideBOffset.x, b.GetComponent<KBatchedAnimController>().PositionIncludingOffset.x - x0, 0.02f, "B moved to the skin's spacing");
+            }
             SharedBedPillow p = bed.GetComponent<SharedBedPillow>();
             if (p.pillow != null)
                 r.Check(p.pillow.AnimFiles[0] == bed.GetComponent<KBatchedAnimController>().AnimFiles[0], "the pillow uses the skin's kanim");

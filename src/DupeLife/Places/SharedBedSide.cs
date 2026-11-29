@@ -105,7 +105,7 @@ namespace DupeLife.Places
     /// <summary>Side B's sleep spot: its own half of the bed, facing left, with the bed's own anims (skin included).</summary>
     public sealed class SharedBedSleepable : Sleepable
     {
-        public override Vector3 GetWorkOffset() => SharedBed.SideBOffset;
+        public override Vector3 GetWorkOffset() => GetComponent<SharedBedSide>().Bed.SideBOffset;
 
         public override Vector3 GetFacingTarget() => transform.GetPosition() + Vector3.left;
 
@@ -122,7 +122,7 @@ namespace DupeLife.Places
     /// <summary>Side B's spot for a Bionic Duplicant's defragmentation, placed like <see cref="SharedBedSleepable"/>.</summary>
     public sealed class SharedBedDefragmentationZone : DefragmentationZone
     {
-        public override Vector3 GetWorkOffset() => SharedBed.SideBOffset;
+        public override Vector3 GetWorkOffset() => GetComponent<SharedBedSide>().Bed.SideBOffset;
 
         public override Vector3 GetFacingTarget() => transform.GetPosition() + Vector3.left;
 
