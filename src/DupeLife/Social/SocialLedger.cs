@@ -48,6 +48,7 @@ namespace DupeLife.Social
                 byKey[PairData.Key(p.A, p.B)] = p;
             }
             log.RemoveAll(e => e == null);
+            PairData.TieVersion++;
         }
 
         protected override void OnCleanUp()
@@ -184,6 +185,7 @@ namespace DupeLife.Social
                 byKey.Remove(PairData.Key(p.A, p.B));
                 pairs.RemoveAt(i);
             }
+            PairData.TieVersion++;
         }
 
         // ---- Update ----

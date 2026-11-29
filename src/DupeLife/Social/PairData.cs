@@ -33,10 +33,20 @@ namespace DupeLife.Social
         /// <summary>Fixed per pair, worked out from the two Duplicants (not saved).</summary>
         public float Compatibility = float.NaN;
 
+        /// <summary>Goes up whenever any pair's tie changes, so caches of ties know to rebuild (not saved).</summary>
+        public static int TieVersion;
+
         public Tie Tie
         {
             get => (Tie)TieValue;
-            set => TieValue = (int)value;
+            set
+            {
+                if (TieValue != (int)value)
+                {
+                    TieValue = (int)value;
+                    TieVersion++;
+                }
+            }
         }
 
         public bool Involves(int id) => A == id || B == id;

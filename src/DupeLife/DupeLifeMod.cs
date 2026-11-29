@@ -22,6 +22,7 @@ namespace DupeLife
                 SharedQuarters.Install(harmony);
                 SharedBed.Install(harmony);
                 Hooks.Install(harmony);
+                Affinity.Install(harmony);
                 BioSection.Install(harmony);
                 DupeTabs.Install(harmony);
             }

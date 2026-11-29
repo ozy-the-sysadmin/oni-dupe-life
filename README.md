@@ -18,6 +18,8 @@ staticID `DupeLife`, assembly and namespace `DupeLife`, log prefix `[DupeLife]`.
 - Effects: good company with a friend or partner on breaks and meals, friction with a rival, "Slept beside my partner"
   for partners asleep in the same room, missing a partner on another world, grief when a friend or partner dies, a
   print day every 100 cycles.
+- **Affinity at breaks** (prototype): Duplicants walk up to 30 cells farther (partners 50) to relax or eat beside a
+  friend, and up to 30 farther to keep away from a rival (`Social/Affinity.cs`).
 - **Shared Quarters**: a new bedroom type with exactly two Comfy Beds. Its own bonus is the Luxury Barracks'; partners
   who sleep there get the partner bonus on top.
 - The Duplicant's Bio tab has a Relationships section; its "Social log" line opens the colony's ties, recent events and
@@ -49,7 +51,7 @@ repository's root. `oniprobe.json` names the mod and its test saves (the Gravita
 <toolbox>\harness\oniprobe.ps1 stop -Background -Instance dupelife
 ```
 
-Each test lists its steps in its header comment (`tests/RelationshipsLab.cs`, `tests/SharedBedTest.cs`,
+Each test lists its steps in its header comment (`tests/RelationshipsLab.cs`, `tests/SharedBedTest.cs`, `tests/AffinityTest.cs`,
 `tests/TabsTest.cs`). Full harness reference: `<toolbox>\harness\README.md`.
 
 ## Save safety

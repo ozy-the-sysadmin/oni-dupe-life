@@ -13,6 +13,9 @@ namespace DupeLife
         public static LocString SharedBedSecondSleeper = "Second sleeper";
         public static LocString SharedBedSecondSleeperTooltip = "Choose who sleeps on the other half of this bed.";
 
+        // ---- Affinity at breaks ----
+        public static LocString PreconditionAffinity = "Company of friends";
+
         // ---- Ties ----
         public static LocString TieFriend = "Friend";
         public static LocString TiePartner = "Partner";

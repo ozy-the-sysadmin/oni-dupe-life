@@ -61,6 +61,20 @@ namespace DupeLife.Social
         /// <summary>A print day every this many cycles after the Duplicant arrived.</summary>
         public const int PrintDayPeriod = 100;
 
+        // ---- Affinity at breaks (Affinity.cs) ----
+        /// <summary>Path cost of one cell of walking for a Duplicant (the game's floor step costs 10).</summary>
+        public const int PathCostPerCell = 10;
+        /// <summary>At most this many cells farther to relax or eat near a friend.</summary>
+        public const int FriendDetourCells = 30;
+        public const int PartnerDetourCells = 50;
+        /// <summary>At most this many cells farther to keep away from a rival.</summary>
+        public const int RivalDetourCells = 30;
+        /// <summary>Two spots are near each other within this many cells across and <see cref="NearRows"/> up or down.</summary>
+        public const int NearCells = 4;
+        public const int NearRows = 2;
+        /// <summary>Share of the detour for being in the same Recreation Room, Mess Hall or other built room, but not near.</summary>
+        public const float SameRoomShare = 0.5f;
+
         // ---- Log ----
         public const int MaxLogEntries = 200;
     }
