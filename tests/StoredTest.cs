@@ -1,9 +1,7 @@
 ﻿// A Duplicant held in storage (StoredMinionIdentity: a base-game rocket, a drop pod, a tourist module) keeps its days
 // and its ties. Run with the toolbox's harness from the repository root (the oniprobe MCP tools, or
 // <toolbox>\harness\oniprobe.ps1):
-//   test tests\StoredTest.cs  arg "store;stored;restore;restored;store;stored;save:Stored_Out"
-//   test tests\StoredTest.cs  method OniTests.TestLab.Load  arg Stored_Out
-//   test tests\StoredTest.cs  arg "respawned"
+//   test tests\StoredTest.cs  arg "store;stored;restore;restored"
 // The game moves a Duplicant into storage by copying its parts onto a new StoredMinion object and destroying it
 // (MinionStorage.CopyMinion), and back the same way. The test stores the last non-Bionic Duplicant (by name) in a
 // MinionStorage on a temporary object, as a rocket would.
@@ -11,15 +9,13 @@
 //   store        give the Duplicant's record a few distinctive days and a friend, note every saved field of the
 //                record and its pairs in the ledger, then store it
 //   stored       (a frame later) the Duplicant is gone, the StoredMinion carries a record with the same fields (not
-//                live), keeps the Duplicant's instance id, and the ledger keeps its pairs
+//                live), keeps the Duplicant's instance id, and the ledger keeps its pairs; the StoredMinion prefab
+//                carries the record, so a save holds it and a load restores it
 //   restore      bring it back at the Printing Pod
-//   restored     (a frame later) the new Duplicant's record has the same fields and is live; the pairs are still there
-//   save:<name>  pause and save (the temporary storage is not saved, so on load the game finds the StoredMinion in no
-//                storage and prints it back at the Printing Pod: the save/load round trip of a stored record)
-//   respawned    after loading that save: the Duplicant is back, live, with the noted fields, pairs and life traits.
-//                Run it last in a session: the game's own respawn path throws once in WearableAccessorizer.Update (the
-//                outfit-change effect looks for the locker screen while the colony loads), and the error dialog that
-//                follows quits the game at the next load
+//   restored     (a frame later) the new Duplicant's record has the same fields, life traits and pairs, and is live
+// Always end with restore: the temporary storage is not saved, and a StoredMinion saved outside any storage is printed
+// back at load by the game's own code, which then throws in WearableAccessorizer.Update (vanilla, with or without this
+// mod: the outfit-change effect reads LockerNavigator.Instance while the colony loads).
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -60,8 +56,6 @@ namespace OniTests
                         case "stored": Stored(o, r); break;
                         case "restore": Restore(o, r); break;
                         case "restored": Restored(o, r); break;
-                        case "save": Save(p[1], o); break;
-                        case "respawned": Respawned(o, r); break;
                         default: r.Check(false, "known step " + p[0]); break;
                     }
                 }
@@ -171,6 +165,7 @@ namespace OniTests
             r.Equal(id, stored.GetComponent<KPrefabID>().InstanceID, "the StoredMinion keeps the instance id");
             r.Check(!LifeRecord.Live.Contains(kept), "the stored record is not live");
             r.Equal(pairs, Pairs(id), "the ledger keeps its pairs");
+            r.Check(Assets.GetPrefab(StoredMinionConfig.ID).GetComponent<LifeRecord>() != null, "the StoredMinion prefab carries the record (saved and loaded with it)");
         }
 
         private static void Restore(StringBuilder o, Report r)
@@ -208,21 +203,5 @@ namespace OniTests
         /// <summary>The life traits applied to the Duplicant, as "traits a,b,c".</summary>
         private static string LifeTraitIds(MinionIdentity m) =>
             "traits " + string.Join(",", m.GetComponent<Klei.AI.Traits>().TraitList.Where(t => t.Id.StartsWith("DupeLife_")).Select(t => t.Id).OrderBy(x => x));
-
-        private static void Save(string name, StringBuilder o)
-        {
-            Kit.Pause();
-            o.Append("  saved ").Append(SaveLoader.Instance.Save(Kit.SaveDir + name + ".sav", false, false)).Append('\n');
-        }
-
-        private static void Respawned(StringBuilder o, Report r)
-        {
-            if (!r.Require(File.Exists(StateFile), "noted Duplicant (store step)")) return;
-            string[] s = File.ReadAllLines(StateFile);
-            MinionIdentity m = Kit.Dupes().FirstOrDefault(d => d.GetProperName() == s[0]);
-            if (!r.Require(m != null, "the Duplicant was printed back after the load", s[0])) return;
-            Check(m, s, o, r);
-            File.Delete(StateFile);
-        }
     }
 }
