@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using DupeLife.Core;
 using Klei.AI;
 using UnityEngine;
 
@@ -225,11 +226,11 @@ namespace DupeLife.Social
 
         // ---- Print days ----
 
-        /// <summary>True on every <see cref="Tuning.PrintDayPeriod"/>th cycle after the Duplicant arrived.</summary>
+        /// <summary>True on every year (<see cref="Options.YearCycles"/>) after the Duplicant arrived.</summary>
         public static bool IsPrintDay(MinionIdentity m, int cycle)
         {
             int arrived = Mathf.FloorToInt(m.arrivalTime);
-            return cycle > arrived && (cycle - arrived) % Tuning.PrintDayPeriod == 0;
+            return cycle > arrived && (cycle - arrived) % Options.Instance.YearCycles == 0;
         }
 
         /// <summary>Cycles until the next print day (0 = today).</summary>
@@ -237,8 +238,9 @@ namespace DupeLife.Social
         {
             int arrived = Mathf.FloorToInt(m.arrivalTime);
             int since = Math.Max(0, cycle - arrived);
-            int left = Tuning.PrintDayPeriod - since % Tuning.PrintDayPeriod;
-            return since > 0 && left == Tuning.PrintDayPeriod ? 0 : left;
+            int year = Options.Instance.YearCycles;
+            int left = year - since % year;
+            return since > 0 && left == year ? 0 : left;
         }
 
         private void StartPrintDay(MinionIdentity m, int id, int cycle)

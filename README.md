@@ -19,13 +19,25 @@ staticID `DupeLife`, assembly and namespace `DupeLife`, log prefix `[DupeLife]`.
   +45), partner (platonic, one each) at +70 (until +50).
 - Effects: good company with a friend or partner on breaks and meals, friction with a rival, "Slept beside my partner"
   for partners asleep in the same room, missing a partner on another world, grief when a friend or partner dies, a
-  print day every 100 cycles.
+  print day once a year (50 cycles by default).
 - **Affinity at breaks** (prototype): Duplicants walk up to 30 cells farther (best friends 40, partners 50) to relax or
   eat beside a friend, and up to 30 farther to keep away from a rival (`Social/Affinity.cs`).
 - The Duplicant's Bio tab has a Relationships section; its "Social log" line opens the colony's ties, recent events and
   coming print days. Nothing pops up during play.
 
 Every number is in `src/DupeLife/Social/Tuning.cs` and `Social/Moments.cs`.
+
+## Options
+
+One switch per part, read when the game starts from `mods\config\DupeLife\config.json` in the game's user folder
+(no options screen yet; a missing file or field keeps the default):
+
+```json
+{ "Social": true, "LifeTab": true, "SharedBed": true, "Affinity": true, "YearCycles": 50 }
+```
+
+A part that is off installs nothing. `Affinity` needs `Social`. `YearCycles` (10 to 500) sets how often print days
+come round.
 
 ## Build
 

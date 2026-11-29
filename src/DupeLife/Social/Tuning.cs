@@ -63,8 +63,6 @@ namespace DupeLife.Social
         public const float BereavedMorale = -5f;
         public const float GriefCycles = 3f;
         public const float PrintDayMorale = 2f;
-        /// <summary>A print day every this many cycles after the Duplicant arrived.</summary>
-        public const int PrintDayPeriod = 100;
 
         // ---- Affinity at breaks (Affinity.cs) ----
         /// <summary>Path cost of one cell of walking for a Duplicant (the game's floor step costs 10).</summary>

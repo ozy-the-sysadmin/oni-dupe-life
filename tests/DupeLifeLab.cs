@@ -2,7 +2,7 @@
 //   oniprobe.ps1 start -Background
 //   oniprobe.ps1 test tests\DupeLifeLab.cs OniTests.DupeLifeLab.Run "check;natural:120" -Background
 // Steps (';'-separated):
-//   check          ledger and effects registered, no Shared Quarters room type
+//   check          ledger and effects registered, no Shared Quarters room type, default options (a year of 50 cycles)
 //   natural:<s>    run the game <s> game seconds untouched and report what the real hooks recorded
 //   find; carve    a 14x7 sealed room near the colony (origin kept in the state folder)
 //   room           two Comfy Beds and two crown mouldings in it; checks the room is a Luxury Barracks
@@ -131,6 +131,9 @@ namespace OniTests
         private static void Check(StringBuilder o, Report r)
         {
             r.Check(SocialLedger.Instance != null, "ledger on the colony");
+            DupeLife.Core.Options options = DupeLife.Core.Options.Instance;
+            r.Check(options.Social && options.LifeTab && options.SharedBed && options.Affinity, "every part on by default");
+            r.Equal(50, options.YearCycles, "a year is 50 cycles by default");
             foreach (string id in new[] { SocialEffects.Company, SocialEffects.PartnerCompany, SocialEffects.Friction, SocialEffects.SleptBeside,
                 SocialEffects.Missing, SocialEffects.Grieving, SocialEffects.Bereaved, SocialEffects.PrintDay })
             {
@@ -314,7 +317,9 @@ namespace OniTests
             SetBond(a, b, 78f, 24f);
             SetBond(b, c, 52f, 18f);
             SetBond(a, c, -55f, -20f);
-            c.arrivalTime = SocialLedger.Cycle - Tuning.PrintDayPeriod;
+            c.arrivalTime = SocialLedger.Cycle - DupeLife.Core.Options.Instance.YearCycles;
+            r.Check(SocialLedger.IsPrintDay(c, SocialLedger.Cycle) && SocialLedger.CyclesToPrintDay(c, SocialLedger.Cycle) == 0,
+                "C's print day is today, a year after arriving");
             o.Append("  A=").Append(a.GetProperName()).Append(" B=").Append(b.GetProperName()).Append(" C=").Append(c.GetProperName()).Append('\n');
         }
 

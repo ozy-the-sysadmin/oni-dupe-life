@@ -8,21 +8,40 @@ using KMod;
 
 namespace DupeLife
 {
-    /// <summary>Mod entry point. Patches are applied one by one: a target missing on a game build turns off only its part.</summary>
+    /// <summary>
+    /// Mod entry point. Patches are applied one by one: a target missing on a game build turns off only its part. A part
+    /// whose option is off installs nothing, so it leaves no trace in a colony.
+    /// </summary>
     public sealed class DupeLifeMod : UserMod2
     {
         public override void OnLoad(Harmony harmony)
         {
             try
             {
+                Options.Load();
+                Options options = Options.Instance;
                 Text.Register();
-                Patching.Apply(harmony, AccessTools.Method(typeof(Db), nameof(Db.Initialize)), "Db.Initialize", typeof(DupeLifeMod),
-                    postfix: nameof(Db_Initialize_Postfix));
-                SharedBed.Install(harmony);
-                Hooks.Install(harmony);
-                Affinity.Install(harmony);
-                BioSection.Install(harmony);
-                DupeTabs.Install(harmony);
+                if (options.SharedBed)
+                {
+                    SharedBed.Install(harmony);
+                }
+                if (options.Social)
+                {
+                    Patching.Apply(harmony, AccessTools.Method(typeof(Db), nameof(Db.Initialize)), "Db.Initialize", typeof(DupeLifeMod),
+                        postfix: nameof(Db_Initialize_Postfix));
+                    Hooks.Install(harmony);
+                    BioSection.Install(harmony);
+                    if (options.Affinity)
+                    {
+                        Affinity.Install(harmony);
+                    }
+                }
+                if (options.LifeTab)
+                {
+                    DupeTabs.Install(harmony);
+                }
+                Log.Info(string.Format("options: social {0}, Life tab {1}, shared bed {2}, affinity {3}, year {4} cycles",
+                    options.Social, options.LifeTab, options.SharedBed, options.Affinity, options.YearCycles));
             }
             catch (Exception e)
             {

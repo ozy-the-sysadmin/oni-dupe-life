@@ -1,0 +1,58 @@
+using System;
+using System.IO;
+using Newtonsoft.Json;
+using UnityEngine;
+
+namespace DupeLife.Core
+{
+    /// <summary>
+    /// The player's settings: one switch per part of the mod, read once when the mod loads from
+    /// <c>mods/config/DupeLife/config.json</c> in the game's user folder (a missing file or field keeps the default).
+    /// There is no options screen yet, so a change needs a restart. Parts still to be built (Fulfilment, Colony life) add
+    /// their switch when they come.
+    /// </summary>
+    [JsonObject(MemberSerialization.OptIn)]
+    internal sealed class Options
+    {
+        public const int MinYearCycles = 10;
+        public const int MaxYearCycles = 500;
+
+        public static Options Instance { get; private set; } = new Options();
+
+        /// <summary>Ties, moments and their morale effects (the social ledger and its hooks).</summary>
+        [JsonProperty] public bool Social { get; set; } = true;
+
+        /// <summary>The Life tab in a Duplicant's details panel.</summary>
+        [JsonProperty] public bool LifeTab { get; set; } = true;
+
+        /// <summary>A second sleep spot on every Comfy Bed (changes the bed's prefab).</summary>
+        [JsonProperty] public bool SharedBed { get; set; } = true;
+
+        /// <summary>Friends and partners prefer to relax and eat near each other, rivals apart. Needs <see cref="Social"/>.</summary>
+        [JsonProperty] public bool Affinity { get; set; } = true;
+
+        /// <summary>Cycles in a year: a Duplicant's print day comes round once a year.</summary>
+        [JsonProperty] public int YearCycles { get; set; } = 50;
+
+        public static string FilePath => Path.Combine(Path.Combine(Path.Combine(KMod.Manager.GetDirectory(), "config"), "DupeLife"), "config.json");
+
+        public static void Load()
+        {
+            Options loaded = null;
+            try
+            {
+                string path = FilePath;
+                if (File.Exists(path))
+                {
+                    loaded = JsonConvert.DeserializeObject<Options>(File.ReadAllText(path));
+                }
+            }
+            catch (Exception e)
+            {
+                Log.Warn("options file unreadable, defaults used: " + e.Message);
+            }
+            Instance = loaded ?? new Options();
+            Instance.YearCycles = Mathf.Clamp(Instance.YearCycles, MinYearCycles, MaxYearCycles);
+        }
+    }
+}
