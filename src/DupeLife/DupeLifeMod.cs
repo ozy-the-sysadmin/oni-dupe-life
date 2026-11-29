@@ -23,6 +23,7 @@ namespace DupeLife
                 SharedBed.Install(harmony);
                 Hooks.Install(harmony);
                 BioSection.Install(harmony);
+                DupeTabs.Install(harmony);
             }
             catch (Exception e)
             {

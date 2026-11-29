@@ -18,6 +18,15 @@ namespace DupeLife
         public static LocString TiePartner = "Partner";
         public static LocString TieRival = "Rival";
 
+        // ---- Details panel tabs ----
+        public static LocString TabNeeds = "Needs";
+        public static LocString TabNeedsTooltip = "What this Duplicant needs right now.";
+        public static LocString TabSocial = "Social";
+        public static LocString TabSocialTooltip = "This Duplicant's friends, partner and rivals.";
+        public static LocString SectionNeeds = "NEEDS";
+        public static LocString SectionMorale = "MORALE";
+        public static LocString RowValue = "{0}: {1}";
+
         // ---- Bio tab section ----
         public static LocString SectionTitle = "RELATIONSHIPS";
         public static LocString RowTie = "{0}: {1}";
