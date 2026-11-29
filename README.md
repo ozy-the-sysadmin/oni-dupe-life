@@ -22,8 +22,10 @@ staticID `DupeLife`, assembly and namespace `DupeLife`, log prefix `[DupeLife]`.
   print day once a year (50 cycles by default).
 - **Affinity at breaks** (prototype): Duplicants walk up to 30 cells farther (best friends 40, partners 50) to relax or
   eat beside a friend, and up to 30 farther to keep away from a rival (`Social/Affinity.cs`).
-- The Duplicant's Bio tab has a Relationships section; its "Social log" line opens the colony's ties, recent events and
-  coming print days. Nothing pops up during play.
+- A **Life** tab in a Duplicant's details panel holds a Needs section (the game's needs, morale against its expectation)
+  above a Social section (their pairs, strongest bond first); both are placeholders until the mock-up is approved. The
+  Bio tab keeps a Social section whose "Social log" line opens the colony's ties, recent events and coming print days.
+  Nothing pops up during play.
 
 Every number is in `src/DupeLife/Social/Tuning.cs` and `Social/Moments.cs`.
 

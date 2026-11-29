@@ -523,7 +523,7 @@ namespace OniTests
             yield return Kit.Frames(5);
         }
 
-        private static string Text_SectionTitle() => DupeLife.Text.SectionTitle;
+        private static string Text_SectionTitle() => DupeLife.Text.SectionSocial;
 
         private static IEnumerator RoomsOverlay()
         {

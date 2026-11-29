@@ -22,18 +22,14 @@ namespace DupeLife
         public static LocString TiePartner = "Partner";
         public static LocString TieRival = "Rival";
 
-        // ---- Details panel tabs ----
-        public static LocString TabNeeds = "Needs";
-        public static LocString TabNeedsTooltip = "What this Duplicant needs right now.";
-        public static LocString TabSocial = "Social";
-        public static LocString TabSocialTooltip = "This Duplicant's friends, partner and rivals.";
-        public static LocString TabTooltip = "<b>{0}</b>\n{1}";
+        // ---- Life tab ----
+        public static LocString TabLife = "Life";
+        public static LocString TabLifeTooltip = "What this Duplicant needs, and who they get along with.";
         public static LocString SectionNeeds = "NEEDS";
-        public static LocString SectionMorale = "MORALE";
+        public static LocString SectionSocial = "SOCIAL";
         public static LocString RowValue = "{0}: {1}";
 
         // ---- Bio tab section ----
-        public static LocString SectionTitle = "RELATIONSHIPS";
         public static LocString RowTie = "{0}: {1}";
         public static LocString RowNoTies = "No close ties yet";
         public static LocString RowNoTiesTooltip = "Ties form from chats, shared meals and breaks, and from what happens in the colony.";

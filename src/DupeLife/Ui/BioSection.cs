@@ -44,7 +44,7 @@ namespace DupeLife.Ui
                     }
                 }
                 gone?.ForEach(p => sections.Remove(p));
-                sections[__instance] = __instance.CreateCollapsableSection(Text.SectionTitle);
+                sections[__instance] = __instance.CreateCollapsableSection(Text.SectionSocial);
             }
             catch (Exception e)
             {

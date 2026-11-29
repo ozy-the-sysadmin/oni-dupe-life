@@ -1,14 +1,15 @@
-// Details panel tabs (milestone P2), run with the toolbox's harness from the repository root (<toolbox>\harness\oniprobe.ps1):
+// Details panel Life tab (milestones P2, M1), run with the toolbox's harness from the repository root
+// (<toolbox>\harness\oniprobe.ps1):
 //   oniprobe.ps1 start -Background
 //   oniprobe.ps1 test tests\TabsTest.cs OniTests.TabsTest.Run "check" -Background
-//   oniprobe.ps1 test tests\TabsTest.cs OniTests.TabsTest.Run "scale:1.35;show:needs" -Background   (then send screenshot)
+//   oniprobe.ps1 test tests\TabsTest.cs OniTests.TabsTest.Run "scale:1.35;show" -Background   (then send screenshot)
 // Steps (';'-separated):
-//   check          select a Duplicant: five tabs shown (Status, Bio, Properties, Needs, Social), ours as icons,
-//                  no label cut, for a building too; Needs shows the need rows and morale rows, and they change as the
-//                  game runs; Social lists the ledger's pairs as the ledger has them and follows a change of bond; a
-//                  second Duplicant shows its own rows; a building hides both tabs and falls back to Status; a
-//                  Duplicant again shows them
-//   show:<tab>     select the first Duplicant, open "needs" or "social", pause (for a screenshot)
+//   check          select a Duplicant: four tabs shown (Status, Bio, Properties, Life), Life with its text label and
+//                  icon, no label cut, for a building too; Life holds the Needs section (need rows, morale and its
+//                  expectation) above the Social section; the need rows change as the game runs; Social lists the
+//                  ledger's pairs as the ledger has them and follows a change of bond; a second Duplicant shows its own
+//                  rows; a building hides the tab and falls back to a vanilla tab; a Duplicant again shows it
+//   show           select the first Duplicant, open Life, pause (for a screenshot)
 //   scale:<f>      sets the game's UI scale (every KCanvasScaler; not saved)
 using System;
 using System.Collections;
@@ -40,7 +41,7 @@ namespace OniTests
                     switch (p[0])
                     {
                         case "check": e = Check(o, r); break;
-                        case "show": e = Show(p[1], r); break;
+                        case "show": e = Show(r); break;
                         case "scale": e = Scale(p[1]); break;
                         default: r.Check(false, "known step " + p[0]); break;
                     }
@@ -117,47 +118,43 @@ namespace OniTests
             r.Check(DetailsScreen.Instance.gameObject.activeInHierarchy, "details panel open for " + a.GetProperName());
             string shown = string.Join(", ", Header.tabs.Where(kv => kv.Value.gameObject.activeSelf).Select(kv => kv.Key).ToArray());
             o.Append("  tabs shown: ").Append(shown).Append('\n');
-            r.Check(TabShown(DupeTabs.NeedsId) && TabShown(DupeTabs.SocialId), "Needs and Social tabs shown for a Duplicant", shown);
-            r.Equal(5, Header.tabs.Count(kv => kv.Value.gameObject.activeSelf), "tabs shown for a Duplicant (Errands is for buildings)");
-            foreach (string id in new[] { DupeTabs.NeedsId, DupeTabs.SocialId })
-            {
-                UnityEngine.UI.Image icon = Header.tabs[id].GetComponent<HierarchyReferences>().GetReference<UnityEngine.UI.Image>("icon");
-                o.Append("  ").Append(id).Append(" icon: ").Append(icon.sprite == null ? "none" : icon.sprite.name).Append('\n');
-                r.Check(icon.sprite != null, id + " has an icon");
-            }
+            r.Check(TabShown(DupeTabs.LifeId), "Life tab shown for a Duplicant", shown);
+            r.Equal(4, Header.tabs.Count(kv => kv.Value.gameObject.activeSelf), "tabs shown for a Duplicant (Errands is for buildings)");
+            HierarchyReferences refs = Header.tabs[DupeTabs.LifeId].GetComponent<HierarchyReferences>();
+            LocText label = refs.GetReference<LocText>("label");
+            UnityEngine.UI.Image icon = refs.GetReference<UnityEngine.UI.Image>("icon");
+            r.Check(label.gameObject.activeSelf && label.text == DupeLife.Text.TabLife, "Life tab has its text label", label.text);
+            r.Check(icon.sprite != null, "Life tab has an icon", icon.sprite == null ? "none" : icon.sprite.name);
             CheckLabels(o, r);
 
+            yield return Open(DupeTabs.LifeId);
+            LifePanel life = DetailsScreen.Instance.GetActiveTab() as LifePanel;
+            if (!r.Require(life != null, "Life tab active after a click", DetailsScreen.Instance.GetActiveTab()?.GetType().Name)) yield break;
+            r.Check(Header.tabs[DupeTabs.LifeId].CurrentState == 1, "Life tab drawn as selected");
+            r.Check(life.needs.transform.parent == life.social.transform.parent
+                && life.needs.transform.GetSiblingIndex() < life.social.transform.GetSiblingIndex(), "Needs above Social in one panel");
+
             // ---- Needs ----
-            yield return Open(DupeTabs.NeedsId);
-            NeedsPanel needs = DetailsScreen.Instance.GetActiveTab() as NeedsPanel;
-            if (!r.Require(needs != null, "Needs tab active after a click", DetailsScreen.Instance.GetActiveTab()?.GetType().Name)) yield break;
             yield return Kit.RealSeconds(1.2f);
-            Dump(o, "needs", needs.needs);
-            Dump(o, "morale", needs.morale);
-            List<string> before = Rows(needs.needs);
+            Dump(o, "needs", life.needs);
+            List<string> before = Rows(life.needs);
             Database.Amounts amounts = Db.Get().Amounts;
             foreach (Klei.AI.Amount amount in new[] { amounts.Calories, amounts.Stamina, amounts.Bladder, amounts.Stress, amounts.Decor })
             {
                 string row = before.FirstOrDefault(x => x.StartsWith(amount.Id + "=", StringComparison.Ordinal));
                 r.Check(row != null && row.Contains(amount.Name), "Needs row for " + amount.Name, row ?? "missing");
             }
-            List<string> morale = Rows(needs.morale);
-            r.Equal(2, morale.Count, "morale rows");
-            r.Check(morale.Any(x => x.Contains(Db.Get().Attributes.QualityOfLife.Name)), "morale row named " + Db.Get().Attributes.QualityOfLife.Name);
-            r.Check(Header.tabs[DupeTabs.NeedsId].CurrentState == 1, "Needs tab drawn as selected");
+            string morale = Db.Get().Attributes.QualityOfLife.Name;
+            r.Check(before.Any(x => x.StartsWith("morale=", StringComparison.Ordinal) && x.Contains(morale)), "morale row named " + morale);
+            r.Check(before.Any(x => x.StartsWith("expectation=", StringComparison.Ordinal)), "morale expectation row");
 
             yield return RunFor(30f);
             yield return Kit.RealSeconds(1.2f);
-            List<string> after = Rows(needs.needs);
-            Dump(o, "needs after 30 game s", needs.needs);
-            int changed = before.Count(x => !after.Contains(x));
-            r.AtLeast(1, changed, "Needs rows changed after 30 game seconds");
+            List<string> after = Rows(life.needs);
+            Dump(o, "needs after 30 game s", life.needs);
+            r.AtLeast(1, before.Count(x => !after.Contains(x)), "Needs rows changed after 30 game seconds");
 
             // ---- Social ----
-            yield return Open(DupeTabs.SocialId);
-            SocialPanel social = DetailsScreen.Instance.GetActiveTab() as SocialPanel;
-            if (!r.Require(social != null, "Social tab active after a click", DetailsScreen.Instance.GetActiveTab()?.GetType().Name)) yield break;
-            r.Check(!needs.gameObject.activeSelf, "Needs panel hidden while Social is open");
             SocialLedger ledger = SocialLedger.Instance;
             if (!r.Require(ledger != null, "social ledger present")) yield break;
             if (ledger.Find(SocialLedger.IdOf(a), SocialLedger.IdOf(b)) == null)
@@ -166,8 +163,8 @@ namespace OniTests
             }
             PairData pair = ledger.Find(SocialLedger.IdOf(a), SocialLedger.IdOf(b));
             yield return Kit.RealSeconds(1.2f);
-            Dump(o, "relationships of " + a.GetProperName(), social.relationships);
-            List<string> rows = Rows(social.relationships);
+            Dump(o, "social of " + a.GetProperName(), life.social);
+            List<string> rows = Rows(life.social);
             int expected = Math.Min(12, ledger.PairsOf(SocialLedger.IdOf(a)).Count);
             r.Equal(expected, rows.Count, "Social rows = the ledger's pairs (max 12)");
             r.Check(rows.Any(x => x.Contains(b.GetProperName())), "Social lists " + b.GetProperName());
@@ -176,17 +173,17 @@ namespace OniTests
             pair.Bond = Mathf.Clamp(oldBond + 37f, -100f, 100f);
             string target = BioSection.Signed(pair.Bond, pair.Tie);
             bool[] ok = new bool[1];
-            yield return Kit.Until(() => Rows(social.relationships).Any(x => x.Contains(b.GetProperName()) && x.Contains(target)), 3f, ok);
+            yield return Kit.Until(() => Rows(life.social).Any(x => x.Contains(b.GetProperName()) && x.Contains(target)), 3f, ok);
             r.Check(ok[0], "Social row follows a change of bond within 3 s", "want " + target);
             pair.Bond = oldBond;
 
             // ---- Another Duplicant ----
             Kit.Select(b.gameObject);
             yield return Kit.Frames(5);
-            r.Check(DetailsScreen.Instance.GetActiveTab() == social, "Social stays open when another Duplicant is selected");
+            r.Check(DetailsScreen.Instance.GetActiveTab() == life, "Life stays open when another Duplicant is selected");
             yield return Kit.RealSeconds(1.2f);
-            List<string> rowsB = Rows(social.relationships);
-            Dump(o, "relationships of " + b.GetProperName(), social.relationships);
+            List<string> rowsB = Rows(life.social);
+            Dump(o, "social of " + b.GetProperName(), life.social);
             r.Check(rowsB.Any(x => x.Contains(a.GetProperName())) && !rowsB.Any(x => x.Contains("=" + b.GetProperName())),
                 "Social shows " + b.GetProperName() + "'s own pairs");
 
@@ -197,42 +194,42 @@ namespace OniTests
             yield return Kit.Frames(5);
             o.Append("  selected ").Append(building.name).Append('\n');
             CheckLabels(o, r);
-            r.Check(!TabShown(DupeTabs.NeedsId) && !TabShown(DupeTabs.SocialId), "Needs and Social hidden for a building");
+            r.Check(!TabShown(DupeTabs.LifeId), "Life hidden for a building");
             r.Check(!(DetailsScreen.Instance.GetActiveTab() is DupeTab), "a vanilla tab is active for a building",
                 DetailsScreen.Instance.GetActiveTab()?.GetType().Name);
-            r.Check(!social.gameObject.activeSelf && !needs.gameObject.activeSelf, "both panels inactive for a building");
+            r.Check(!life.gameObject.activeSelf, "Life panel inactive for a building");
 
             // ---- Back to a Duplicant ----
             Kit.Select(a.gameObject);
             yield return Kit.Frames(5);
-            r.Check(TabShown(DupeTabs.NeedsId) && TabShown(DupeTabs.SocialId), "tabs shown again for a Duplicant");
-            yield return Open(DupeTabs.NeedsId);
+            r.Check(TabShown(DupeTabs.LifeId), "Life shown again for a Duplicant");
+            yield return Open(DupeTabs.LifeId);
             yield return Kit.RealSeconds(1.2f);
-            r.Check(DetailsScreen.Instance.GetActiveTab() == needs && Rows(needs.needs).Count >= 5, "Needs works again after a building");
+            r.Check(DetailsScreen.Instance.GetActiveTab() == life && Rows(life.needs).Count >= 5, "Life works again after a building");
 
             MinionIdentity bionic = Kit.Dupes().FirstOrDefault(m => m.HasTag(GameTags.Minions.Models.Bionic));
             if (bionic != null)
             {
                 Kit.Select(bionic.gameObject);
                 yield return Kit.RealSeconds(1.2f);
-                Dump(o, "needs of Bionic " + bionic.GetProperName(), needs.needs);
-                r.Check(Rows(needs.needs).Count >= 1, "Needs shows rows for a Bionic Duplicant");
+                Dump(o, "needs of Bionic " + bionic.GetProperName(), life.needs);
+                r.Check(Rows(life.needs).Count >= 1, "Needs shows rows for a Bionic Duplicant");
             }
             Kit.Deselect();
             yield return Kit.Frames(3);
             Kit.Pause();
         }
 
-        private static IEnumerator Show(string which, Report r)
+        private static IEnumerator Show(Report r)
         {
             MinionIdentity a = Ordinary().FirstOrDefault();
             if (!r.Require(a != null, "a Duplicant")) yield break;
             Kit.Select(a.gameObject);
             yield return Kit.Frames(5);
-            yield return Open(which == "social" ? DupeTabs.SocialId : DupeTabs.NeedsId);
+            yield return Open(DupeTabs.LifeId);
             yield return Kit.RealSeconds(1.5f);
             Kit.Pause();
-            r.Check(DetailsScreen.Instance.GetActiveTab() is DupeTab, which + " open");
+            r.Check(DetailsScreen.Instance.GetActiveTab() is LifePanel, "Life open");
         }
 
         private static IEnumerator Scale(string value)
