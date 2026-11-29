@@ -16,23 +16,31 @@ namespace DupeLife.Places
     [SerializationConfig(MemberSerialization.OptIn)]
     public sealed class SharedBed : KMonoBehaviour
     {
-        /// <summary>
-        /// Default sleeper spacing: the bed's centre (cells from its origin cell), each anim 0.15 cell from it, so the
-        /// feet just meet.
-        /// </summary>
-        private static readonly Spacing DefaultSpacing = new Spacing(0.5f, 0.15f);
+        /// <summary>Side B's sleeper lies a little higher, and is drawn behind A, so their legs tuck behind A's.</summary>
+        private const float SideBLift = 0.04f;
 
         /// <summary>
-        /// Skins whose opening is narrower than the bed or off its centre, by facade id: the sleepers lie where the
-        /// opening is, closer together (feet overlapping), so both heads stay inside. A negative spread crosses the anchors.
+        /// Where the two sleepers' anims are drawn, in cells from the bed's origin cell, chosen so each head rests over
+        /// the sleeping surface (legs overlap in the middle where the surface is short). Default: the Comfy Bed and the
+        /// skins with the same mattress.
         /// </summary>
-        private static readonly Dictionary<string, Spacing> SkinSpacing = new Dictionary<string, Spacing>
+        private static readonly Spots DefaultSpots = new Spots(0.6f, 0.45f);
+
+        /// <summary>Skins whose sleeping surface is shorter than the Comfy Bed's or off its centre, by facade id.</summary>
+        private static readonly Dictionary<string, Spots> SkinSpots = new Dictionary<string, Spots>
         {
-            { "LuxuryBed_rocket", new Spacing(0.9f, -0.085f) },
-            { "permit_elegantbed_hatch", new Spacing(0.7f, 0.1f) },
-            { "permit_elegantbed_hatch_c2", new Spacing(0.7f, 0.1f) },
-            { "permit_elegantbed_submarine", new Spacing(0.65f, 0.15f) },
-            { "LuxuryBed_rubiks", new Spacing(0.6f, 0.15f) },
+            { "LuxuryBed_boat", new Spots(0.34f, 0.52f) },
+            { "LuxuryBed_bouncy", new Spots(0.67f, 0.44f) },
+            { "LuxuryBed_grandprix", new Spots(0.34f, 0.77f) },
+            { "LuxuryBed_rocket", new Spots(0.5f, 0.95f) },
+            { "LuxuryBed_puft", new Spots(0.62f, 0.61f) },
+            { "permit_elegantbed_puft", new Spots(0.62f, 0.61f) },
+            { "LuxuryBed_hand", new Spots(0.8f, 1.25f) },
+            { "LuxuryBed_rubiks", new Spots(0.7f, 0.65f) },
+            { "permit_elegantbed_hatch", new Spots(0.7f, 0.7f) },
+            { "permit_elegantbed_hatch_c2", new Spots(0.7f, 0.7f) },
+            { "permit_elegantbed_submarine", new Spots(0.6f, 0.8f) },
+            { "permit_elegantbed_pip_c2", new Spots(0.55f, 0.5f) },
         };
 
         private static readonly Action<object, object> OnRefreshUserMenuDelegate = (bed, _) => ((SharedBed)bed).OnRefreshUserMenu();
@@ -50,16 +58,16 @@ namespace DupeLife.Places
         /// Where each sleeper's anim is drawn, from the bed's origin cell: heads at opposite ends, feet towards the
         /// middle. A faces right (the game's default), B faces left.
         /// </summary>
-        public Vector3 SideAOffset => new Vector3(CurrentSpacing.Centre + CurrentSpacing.Spread, 0f, 0f);
+        public Vector3 SideAOffset => new Vector3(CurrentSpots.A, 0f, 0f);
 
-        public Vector3 SideBOffset => new Vector3(CurrentSpacing.Centre - CurrentSpacing.Spread, 0f, 0f);
+        public Vector3 SideBOffset => new Vector3(CurrentSpots.B, SideBLift, 0f);
 
-        private Spacing CurrentSpacing
+        private Spots CurrentSpots
         {
             get
             {
                 string skin = GetComponent<BuildingFacade>()?.CurrentFacade;
-                return skin != null && SkinSpacing.TryGetValue(skin, out Spacing spacing) ? spacing : DefaultSpacing;
+                return skin != null && SkinSpots.TryGetValue(skin, out Spots spots) ? spots : DefaultSpots;
             }
         }
 
@@ -211,16 +219,16 @@ namespace DupeLife.Places
             }
         }
 
-        /// <summary>Where the two sleepers lie: the point between their anims and how far each is from it, in cells.</summary>
-        private readonly struct Spacing
+        /// <summary>The x of side A's and side B's sleeper anims, in cells from the bed's origin cell.</summary>
+        private readonly struct Spots
         {
-            public readonly float Centre;
-            public readonly float Spread;
+            public readonly float A;
+            public readonly float B;
 
-            public Spacing(float centre, float spread)
+            public Spots(float a, float b)
             {
-                Centre = centre;
-                Spread = spread;
+                A = a;
+                B = b;
             }
         }
     }

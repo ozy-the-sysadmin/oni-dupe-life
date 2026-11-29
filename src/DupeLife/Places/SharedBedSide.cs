@@ -20,14 +20,15 @@ namespace DupeLife.Places
             prefabId.AddTag(RoomConstraints.ConstraintTags.LuxuryBedType);
             prefabId.AddTag(GameTags.NotConversationTopic);
             SharedBedSleepable sleepable = go.AddOrGet<SharedBedSleepable>();
-            sleepable.workLayer = Grid.SceneLayer.BuildingFront;
+            // One layer behind side A's sleeper (BuildingFront), still in front of the bed.
+            sleepable.workLayer = Grid.SceneLayer.BuildingUse;
             sleepable.faceTargetWhenWorking = true;
             go.AddOrGet<Bed>();
             go.AddOrGet<Operational>();
             if (DlcManager.IsContentSubscribed(DlcManager.DLC3_ID))
             {
                 SharedBedDefragmentationZone zone = go.AddOrGet<SharedBedDefragmentationZone>();
-                zone.workLayer = Grid.SceneLayer.BuildingFront;
+                zone.workLayer = Grid.SceneLayer.BuildingUse;
                 zone.faceTargetWhenWorking = true;
             }
             go.AddOrGet<Ownable>().slotID = Db.Get().AssignableSlots.Bed.Id;
