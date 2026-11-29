@@ -5,14 +5,16 @@
 // added, game events triggered on the Duplicant) and end each day with CloseDay, the NewDay roll's own call. They
 // leave that Duplicant's record full of test days.
 // Steps (';'-separated):
-//   check      every part on by default; every Duplicant has a record, listed as live; the Social need's effects exist
+//   check      every part on by default; every Duplicant has a record, listed as live; the Social need adds no effect
 //   scorer     today's list from real events (an effect added, a woken sleeper, a chat line), each kind once a day
 //              (a second wake, a second chat line add nothing), the pair partner noted, the score summed; the day
-//              closes into the history and the meter; a very good day is clamped to +3; the bad event met on three
-//              days becomes the pet peeve and counts double; the history keeps 20 days
-//   likes      a meal eaten three times becomes the favourite meal, and eating it again is an event; same for a pastime
-//   social     Well socialised on at 70, kept down to 40, off below; three day ends low make Lonely (not two); chats,
-//              greetings and a shared meal fill the need back over 30 and Lonely goes; both effects are morale modifiers
+//              closes into the history; a very good day is clamped to +3; the bad event met on three days becomes the
+//              pet peeve and counts double; the history keeps 20 days
+//   likes      a meal eaten three times becomes the favourite meal, and eating it again is an event; same for a pastime;
+//              a food or pastime never met before is "tried something new" (Discovery); the Jukebot is "danced"
+//   social     a day ending at 70 or more is a Well socialised day (Company); three day ends low make the Duplicant
+//              lonely (not two) and the next day end a Lonely day; chats, greetings and a shared meal fill the need back
+//              over 30 and the loneliness goes; no morale effect at any point
 //   natural:<s> run <s> game seconds and print what each Duplicant's day holds (the real hooks at work)
 //   newday     the clock jumped to 10 s before the cycle ends, run into the next cycle: every record closed its day
 //              (one more history entry, today's list restarted)
@@ -95,8 +97,12 @@ namespace OniTests
             List<MinionIdentity> d = Dupes();
             r.Check(d.All(m => m.GetComponent<LifeRecord>() != null), "every Duplicant has a record");
             r.Check(d.All(m => LifeRecord.Live.Contains(m.GetComponent<LifeRecord>())), "every record is live");
-            r.Check(Db.Get().effects.TryGet(SocialEffects.WellSocialised) != null && Db.Get().effects.TryGet(SocialEffects.Lonely) != null,
-                "Well socialised and Lonely registered");
+            r.Check(Db.Get().effects.TryGet("DupeLife_WellSocialised") == null && Db.Get().effects.TryGet("DupeLife_Lonely") == null,
+                "no Well socialised or Lonely effect (no morale)");
+            r.Check(Enum.GetValues(typeof(LifeEvent)).Cast<LifeEvent>().All(e => LifeEvents.IsBad(e) || LifeEvents.IsLike(e) || LifeEvents.TrackOf(e) != LifeTrack.None),
+                "every good event feeds a track (likes feed both)");
+            r.Check(Enum.GetValues(typeof(LifeEvent)).Cast<LifeEvent>().All(e => !LifeEvents.IsBad(e) || LifeEvents.TrackOf(e) == LifeTrack.None),
+                "bad events belong to no track (they take from both)");
             r.Equal(LifeEvents.Count, Enum.GetValues(typeof(LifeEvent)).Length, "a value for every event");
             o.Append("  events: ").Append(Enum.GetValues(typeof(LifeEvent)).Cast<LifeEvent>().Count(x => !LifeEvents.IsBad(x))).Append(" good, ")
                 .Append(Enum.GetValues(typeof(LifeEvent)).Cast<LifeEvent>().Count(LifeEvents.IsBad)).Append(" bad\n");
@@ -130,16 +136,17 @@ namespace OniTests
             r.Check(rec.Met(LifeEvent.HadFun), "had fun (a recreation effect)");
             r.Check(rec.Met(LifeEvent.WokenByLight), "woken by the light");
             r.Check(rec.Met(LifeEvent.GoodChat), "a good chat");
-            r.Equal(4, rec.TodayRaw.Count, "each kind once a day (4 kinds, 7 events)");
+            r.Check(rec.Met(LifeEvent.TriedNewPastime), "a first arcade game is something new");
+            r.Equal(5, rec.TodayRaw.Count, "each kind once a day (5 kinds, 8 events)");
             r.Check(rec.TodayWith.Contains(SocialLedger.IdOf(b)), "the chat partner is noted");
-            r.Near(0f, rec.TodayScore, 0.001f, "score -0.5 + 1 - 1 + 0.5");
+            r.Near(1f, rec.TodayScore, 0.001f, "score -0.5 + 1 + 1 - 1 + 0.5");
             r.Near(65f, rec.Social, 0.001f, "a good chat fills the Social need by 15");
             r.Equal("happy", line.anim, "line unchanged");
 
             int before = rec.History.Count;
             rec.CloseDay();
             r.Equal(before + 1, rec.History.Count, "the day closes into the history");
-            r.Near(0f, rec.History.Last(), 0.001f, "with its score");
+            r.Near(1f, rec.History.Last(), 0.001f, "with its score");
             r.Equal(0, rec.TodayRaw.Count, "today starts empty");
             r.Near(30f, rec.Social, 0.001f, "the day end drains the Social need by 35");
 
@@ -149,7 +156,7 @@ namespace OniTests
             }
             r.Near(3f, rec.TodayScore, 0.001f, "a 4.5 day is clamped to +3");
             rec.CloseDay();
-            r.Near(3f, rec.Fulfilment, 0.001f, "the meter adds the clamped scores (0, then 3)");
+            r.Near(3f, rec.History.Last(), 0.001f, "the history keeps the clamped score");
 
             // Wet feet on two more days: three days in all make it the pet peeve.
             for (int i = 0; i < 2; i++)
@@ -165,6 +172,7 @@ namespace OniTests
             rec.Add(LifeEvent.WetFeet);
             rec.Add(LifeEvent.HadFun);
             r.Near(0f, rec.TodayScore, 0.001f, "the pet peeve counts double (1 - 2 x 0.5)");
+            rec.SetSocialForTest(LifeRecord.SocialStart, 0);
             rec.CloseDay();
             r.Near(0f, rec.History.Last(), 0.001f, "and so in the history");
 
@@ -174,7 +182,7 @@ namespace OniTests
                 rec.CloseDay();
             }
             r.Equal(LifeRecord.HistoryDays, rec.History.Count, "the history keeps 20 days");
-            o.Append("  history: ").Append(string.Join(" ", rec.History.Select(K).ToArray())).Append(", meter ").Append(K(rec.Fulfilment)).Append('\n');
+            o.Append("  history: ").Append(string.Join(" ", rec.History.Select(K).ToArray())).Append(", Fulfilment ").Append(K(rec.Fulfilment)).Append('\n');
         }
 
         private static void Likes(Report r)
@@ -199,6 +207,10 @@ namespace OniTests
             rec.NotePastime("Espresso");
             r.Check(rec.FavouritePastime != null && rec.FavouritePastime.Id == "Espresso", "favourite pastime");
             r.Check(rec.Met(LifeEvent.EnjoyedFavouritePastime), "using it again is an event");
+            r.Check(rec.Met(LifeEvent.TriedNewFood) && rec.Met(LifeEvent.TriedNewPastime), "a first food and a first pastime are something new");
+            r.Check(!rec.Met(LifeEvent.Danced), "an espresso is no dance");
+            rec.NotePastime("Danced");
+            r.Check(rec.Met(LifeEvent.Danced), "the Jukebot is a dance (Expression)");
             rec.ResetForTest();
         }
 
@@ -208,41 +220,36 @@ namespace OniTests
             MinionIdentity a = d[0], b = d[1];
             LifeRecord rec = a.GetComponent<LifeRecord>();
             Effects fx = a.GetComponent<Effects>();
+            AttributeInstance morale = Db.Get().Attributes.QualityOfLife.Lookup(a);
+            float moraleBefore = morale.GetTotalValue();
             Kit.Pause();
             rec.ResetForTest();
             rec.SetSocialForTest(80f, 0);
-            r.Check(fx.HasEffect(SocialEffects.WellSocialised), "Well socialised at 80");
-            AttributeInstance morale = Db.Get().Attributes.QualityOfLife.Lookup(a);
-            bool listed = false;
-            for (int i = 0; i < morale.Modifiers.Count; i++)
-            {
-                listed |= morale.Modifiers[i].GetDescription() == DupeLife.Text.EffectWellSocialisedName && Mathf.Approximately(morale.Modifiers[i].Value, 1f);
-            }
-            r.Check(listed, "+1 Well socialised in the morale modifiers");
-            rec.SetSocialForTest(50f, 0);
-            r.Check(fx.HasEffect(SocialEffects.WellSocialised), "kept at 50 (off below 40)");
+            rec.Add(LifeEvent.HadFun);
+            rec.CloseDay();
+            r.Equal(1, rec.DaysMet(LifeEvent.WellSocialised), "a day ending at 80 is a Well socialised day");
+            r.Check(LifeEvents.TrackOf(LifeEvent.WellSocialised) == LifeTrack.Company, "which feeds Company");
             rec.SetSocialForTest(35f, 0);
-            r.Check(!fx.HasEffect(SocialEffects.WellSocialised), "gone at 35");
-            r.Check(!fx.HasEffect(SocialEffects.Lonely), "not lonely yet");
-            rec.Add(LifeEvent.HadFun);
-            rec.CloseDay();
-            rec.Add(LifeEvent.HadFun);
-            rec.CloseDay();
-            r.Check(!fx.HasEffect(SocialEffects.Lonely), "two day ends low: not lonely", "need " + K(rec.Social) + ", low days " + rec.LowDays);
-            rec.Add(LifeEvent.HadFun);
-            rec.CloseDay();
-            r.Check(fx.HasEffect(SocialEffects.Lonely), "three day ends low: Lonely", "need " + K(rec.Social) + ", low days " + rec.LowDays);
-            bool lonelyListed = false;
-            for (int i = 0; i < morale.Modifiers.Count; i++)
+            for (int i = 0; i < 2; i++)
             {
-                lonelyListed |= morale.Modifiers[i].GetDescription() == DupeLife.Text.EffectLonelyName && Mathf.Approximately(morale.Modifiers[i].Value, -1f);
+                rec.Add(LifeEvent.HadFun);
+                rec.CloseDay();
             }
-            r.Check(lonelyListed, "-1 Lonely in the morale modifiers");
+            r.Check(!rec.IsLonely, "two day ends low: not lonely", "need " + K(rec.Social) + ", low days " + rec.LowDays);
+            rec.Add(LifeEvent.HadFun);
+            rec.CloseDay();
+            r.Check(rec.IsLonely, "three day ends low: lonely", "need " + K(rec.Social) + ", low days " + rec.LowDays);
+            r.Equal(0, rec.DaysMet(LifeEvent.Lonely), "no Lonely day yet");
+            rec.Add(LifeEvent.HadFun);
+            rec.CloseDay();
+            r.Equal(1, rec.DaysMet(LifeEvent.Lonely), "the next day end is a Lonely day (bad, from both tracks)");
+            r.Check(!fx.HasEffect("DupeLife_Lonely") && !fx.HasEffect("DupeLife_WellSocialised"), "no effect on the Duplicant");
+            r.Near(moraleBefore, morale.GetTotalValue(), 0.001f, "morale untouched");
             rec.Add(LifeEvent.GoodChat, b.gameObject);
             rec.Add(LifeEvent.Greeted, b.gameObject);
-            r.Check(fx.HasEffect(SocialEffects.Lonely), "a chat and a greeting (25) are not enough", K(rec.Social));
+            r.Check(rec.IsLonely, "a chat and a greeting (25) are not enough", K(rec.Social));
             rec.Add(LifeEvent.AteTogether, b.gameObject);
-            r.Check(!fx.HasEffect(SocialEffects.Lonely), "a shared meal brings the need over 30: Lonely goes", K(rec.Social));
+            r.Check(!rec.IsLonely, "a shared meal brings the need over 30: no longer lonely", K(rec.Social));
             rec.Add(LifeEvent.GoodChat, b.gameObject);
             r.Near(45f, rec.Social, 0.001f, "a second chat the same day fills nothing");
             o.Append("  need ").Append(K(rec.Social)).Append('\n');

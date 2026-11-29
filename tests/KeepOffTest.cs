@@ -110,7 +110,9 @@ namespace OniTests
                 {
                     lines.Add("life " + m.GetProperName() + " day=" + rec.Day + " today=" + string.Join(",", rec.TodayRaw.Select(k => k.ToString()).ToArray())
                         + " hist=" + string.Join(",", rec.History.Select(F).ToArray()) + " f=" + F(rec.Fulfilment) + " social=" + F(rec.Social)
-                        + " low=" + rec.LowDays + " meal=" + (rec.FavouriteMeal?.Id ?? "-") + " peeve=" + rec.PetPeeve);
+                        + " low=" + rec.LowDays + " meal=" + (rec.FavouriteMeal?.Id ?? "-") + " peeve=" + rec.PetPeeve
+                        + " tracks=" + rec.TrackA + ":" + F(rec.TrackValue(rec.TrackA)) + "," + rec.TrackB + ":" + F(rec.TrackValue(rec.TrackB))
+                        + " thriving=" + rec.Thriving + " pending=" + rec.PendingCount);
                 }
             }
             foreach (SharedBed bed in UnityEngine.Object.FindObjectsOfType<SharedBed>())
@@ -159,15 +161,15 @@ namespace OniTests
         {
             r.Check(!Options.Instance.Social && !Options.Instance.SharedBed, "Social and SharedBed off");
             r.Check(SaveGame.Instance.GetComponent<SocialLedger>() == null, "a colony that never used Social has no ledger");
-            r.Check(SaveGame.Instance.GetComponent<LifeColony>() == null, "nor a life-trait standing order");
+            r.Check(SaveGame.Instance.GetComponent<LifeColony>() == null, "nor a perk standing order");
             r.Equal(0, UnityEngine.Object.FindObjectsOfType<SharedBed>().Length, "no SharedBed component where none was saved");
             GameObject prefab = Assets.GetPrefab(LuxuryBedConfig.ID);
             r.Check(prefab.GetComponent<SharedBed>() == null, "the Comfy Bed prefab is vanilla");
             r.Check(Kit.Dupes().All(m => m.GetComponent<LifeRecord>() == null), "a colony that never used Fulfilment has no records");
             r.Check(Assets.GetPrefab(MinionConfig.ID).GetComponent<LifeRecord>() == null, "the Duplicant prefab has no record");
-            r.Check(Db.Get().effects.TryGet(SocialEffects.WellSocialised) == null, "the Social need's effects are not registered");
-            r.Check(Db.Get().effects.TryGet(LifeTraits.ThrivingEffect) == null && Db.Get().traits.TryGet("DupeLife_DeepDigger") == null,
-                "Fulfilment's rewards are not registered");
+            r.Check(!Db.Get().effects.resources.Any(e => e.Id.StartsWith("DupeLife_")), "no Dupe Life effect is registered");
+            r.Check(!Db.Get().traits.resources.Any(t => t.Id.StartsWith("DupeLife_")), "no perk is registered");
+            r.Check(Db.Get().Attributes.TryGet(LifePerks.SkillExperienceId) == null, "nor the skill-experience attribute");
         }
 
         private static void Compare(StringBuilder o, Report r, string when)
@@ -192,8 +194,8 @@ namespace OniTests
             r.Check(UnityEngine.Object.FindObjectsOfType<SharedBed>().All(b => b.SideB == null), "no side B spawned while off");
             r.Equal(0, UnityEngine.Object.FindObjectsOfType<SharedBedSide>().Length, "no side B entity");
             r.Check(!LifeRecord.Running && LifeRecord.Live.Count == 0, "the kept records are idle");
-            r.Check(Kit.Dupes().All(m => !m.GetComponent<Klei.AI.Effects>().HasEffect(SocialEffects.WellSocialised) && !m.GetComponent<Klei.AI.Effects>().HasEffect(SocialEffects.Lonely)),
-                "no Social need effect while off");
+            r.Check(Kit.Dupes().All(m => !m.GetComponent<Klei.AI.Traits>().TraitList.Any(t => t.Id.StartsWith("DupeLife_"))
+                && !m.GetComponent<Klei.AI.Effects>().HasEffect(LifePerks.ThrivingEffect)), "no perk or Thriving while off");
         }
     }
 }

@@ -2,14 +2,14 @@
 //   oniprobe.ps1 start -Background
 //   oniprobe.ps1 test tests\DupeLifeLab.cs OniTests.DupeLifeLab.Run "check;natural:120" -Background
 // Steps (';'-separated):
-//   check          ledger and effects registered, no Shared Quarters room type, default options (a year of 50 cycles)
+//   check          ledger on the colony, no morale effect registered, no Shared Quarters room type, default options (a year of 50 cycles)
 //   natural:<s>    run the game <s> game seconds untouched and report what the real hooks recorded
 //   find; carve    a 14x7 sealed room near the colony (origin kept in the state folder; carve moves on from a site
 //                  holding world-gen objects)
 //   room           two Comfy Beds and two crown mouldings in it; checks the room is a Luxury Barracks
 //   decor          only the mouldings (a room built by an older version of this step)
 //   stage          the first three Duplicants (by name): A+B partners, B+C friends, A+C rivals, C's print day today
-//   sleep          A and B on an all-sleep schedule in the room's beds until both sleep; checks "Slept beside my partner"
+//   sleep          A and B on an all-sleep schedule in the room's beds until both sleep; both slept near their partner (a Company event)
 //   moments        the pair moments added in M1, through their hooks: a noise from awake C wakes B (a sneeze); a noise
 //                  from sleeping A (after "sleep") wakes B (a snore, a highlight); a Stinky puff from C reaches B beside
 //                  him and not A in the other bed; an unhappy chat line moves the mood by (1 - 0.75 x compatibility)
@@ -140,10 +140,10 @@ namespace OniTests
             r.Check(options.Social && options.LifeTab && options.SharedBed && options.Affinity && options.Fulfilment && options.SocialNeed
                 && options.PartnerBedroom, "every part on by default");
             r.Equal(50, options.YearCycles, "a year is 50 cycles by default");
-            foreach (string id in new[] { SocialEffects.Company, SocialEffects.PartnerCompany, SocialEffects.Friction, SocialEffects.SleptBeside,
-                SocialEffects.Missing, SocialEffects.Grieving, SocialEffects.Bereaved, SocialEffects.PrintDay, SocialEffects.WellSocialised, SocialEffects.Lonely })
+            foreach (string id in new[] { "DupeLife_Company", "DupeLife_PartnerCompany", "DupeLife_Friction", "DupeLife_SleptBeside",
+                "DupeLife_Missing", "DupeLife_Grieving", "DupeLife_Bereaved", "DupeLife_PrintDay", "DupeLife_WellSocialised", "DupeLife_Lonely" })
             {
-                r.Check(Db.Get().effects.TryGet(id) != null, "effect " + id);
+                r.Check(Db.Get().effects.TryGet(id) == null, "no morale effect " + id);
             }
             r.Check(Db.Get().RoomTypes.TryGet(OldSharedQuartersId) == null, "no Shared Quarters room type");
             r.Check((Db.Get().RoomTypes.Bedroom.upgrade_paths ?? new RoomType[0]).All(t => t.Id != OldSharedQuartersId), "Luxury Barracks upgrades as in vanilla");
@@ -390,8 +390,8 @@ namespace OniTests
                 && Game.Instance.roomProber.GetCavityForCell(Grid.PosToCell(b)) == lab;
             r.Check(ok[0] && inLab, "both asleep in the room", "asleep " + ok[0] + ", in the lab " + inLab);
             yield return RunFor(9f);
-            bool ea = a.GetComponent<Effects>().HasEffect(SocialEffects.SleptBeside), eb = b.GetComponent<Effects>().HasEffect(SocialEffects.SleptBeside);
-            r.Check(ea && eb, "both have Slept beside my partner", "A " + ea + " B " + eb);
+            bool ea = DupeLife.Life.LifeRecord.Of(a).Met(DupeLife.Life.LifeEvent.SleptBesidePartner), eb = DupeLife.Life.LifeRecord.Of(b).Met(DupeLife.Life.LifeEvent.SleptBesidePartner);
+            r.Check(ea && eb, "both slept near their partner (an event of their day)", "A " + ea + " B " + eb);
         }
 
         private const int SleepDisturbedByNoise = 1621815900;
