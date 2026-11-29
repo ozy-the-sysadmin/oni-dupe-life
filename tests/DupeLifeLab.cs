@@ -15,6 +15,9 @@
 //                  times a happy one. The ladder-bed hook needs a Spaced Out ladder-bed stack and is not run here
 //   ties           best friends: B-C friends at bond 62 become best friends; A-C at 62 stay friends (C has one);
 //                  the best friend detour lies between friend and partner; below 45 B-C are friends again
+//   partnerroom    the two-bed partner bedroom (M3) in the lab room ("room" step): A and B, partners, own the two Comfy
+//                  Beds: a Private Bedroom; B's bed given to C (not A's partner): a Luxury Barracks; back to B: Private
+//                  again; the partnership ends: Luxury Barracks; it forms again: Private Bedroom
 //   wake           their schedules back
 //   bio:<i>        select Duplicant i (by name), open the Bio tab, scroll to the social section
 //   status:<i>     select Duplicant i, open the Status tab (effects), scroll down
@@ -79,6 +82,7 @@ namespace OniTests
                         case "wake": Wake(o); break;
                         case "moments": e = NewMoments(o, r); break;
                         case "ties": e = Ties(o, r); break;
+                        case "partnerroom": e = PartnerRoom(o, r); break;
                         case "bio": e = Bio(int.Parse(p[1]), o, r); break;
                         case "status": e = StatusTab(int.Parse(p[1]), o); break;
                         case "tips":
@@ -132,7 +136,8 @@ namespace OniTests
         {
             r.Check(SocialLedger.Instance != null, "ledger on the colony");
             DupeLife.Core.Options options = DupeLife.Core.Options.Instance;
-            r.Check(options.Social && options.LifeTab && options.SharedBed && options.Affinity && options.Fulfilment && options.SocialNeed, "every part on by default");
+            r.Check(options.Social && options.LifeTab && options.SharedBed && options.Affinity && options.Fulfilment && options.SocialNeed
+                && options.PartnerBedroom, "every part on by default");
             r.Equal(50, options.YearCycles, "a year is 50 cycles by default");
             foreach (string id in new[] { SocialEffects.Company, SocialEffects.PartnerCompany, SocialEffects.Friction, SocialEffects.SleptBeside,
                 SocialEffects.Missing, SocialEffects.Grieving, SocialEffects.Bereaved, SocialEffects.PrintDay, SocialEffects.WellSocialised, SocialEffects.Lonely })
@@ -471,6 +476,58 @@ namespace OniTests
             SetBond(b, c, 52f, 18f);
             l.Sim1000ms(1f);
             yield return null;
+        }
+
+        private static RoomType LabRoom()
+        {
+            Room room = Game.Instance.roomProber.GetCavityForCell(L(4, 2))?.room;
+            return room?.roomType;
+        }
+
+        private static IEnumerator PartnerRoom(StringBuilder o, Report r)
+        {
+            List<MinionIdentity> d = Dupes();
+            if (!r.Require(labWorld >= 0 && d.Count >= 3, "lab and three Duplicants")) yield break;
+            MinionIdentity a = d[0], b = d[1], c = d[2];
+            GameObject bed1 = Grid.Objects[L(2, 1), (int)ObjectLayer.Building], bed2 = Grid.Objects[L(6, 1), (int)ObjectLayer.Building];
+            if (!r.Require(bed1 != null && bed2 != null && bed1.PrefabID().Name == LuxuryBedConfig.ID && bed2.PrefabID().Name == LuxuryBedConfig.ID, "the lab's two Comfy Beds (room step)")) yield break;
+            SocialLedger l = SocialLedger.Instance;
+            PairData ab = l.Find(SocialLedger.IdOf(a), SocialLedger.IdOf(b));
+            PairData ac = l.Find(SocialLedger.IdOf(a), SocialLedger.IdOf(c));
+            if (!r.Require(ab != null && ac != null, "A-B and A-C pairs (stage step)")) yield break;
+            for (int i = 0; i < 3 && ab.Tie != Tie.Partner; i++) l.Sim1000ms(1f);
+            r.Equal(Tie.Partner, ab.Tie, "A and B are partners");
+            r.Check(ac.Tie != Tie.Partner, "A and C are not");
+            Assignable as1 = bed1.GetComponent<Assignable>(), as2 = bed2.GetComponent<Assignable>();
+            as1.Assign(a);
+            as2.Assign(b);
+            yield return RunFor(2f);
+            o.Append("  A+B: ").Append(LabRoom()?.Id).Append('\n');
+            r.Check(LabRoom() == Db.Get().RoomTypes.PrivateBedroom, "two Comfy Beds owned by partners: a Private Bedroom", LabRoom()?.Id);
+
+            as2.Unassign();
+            as2.Assign(c);
+            yield return RunFor(2f);
+            o.Append("  A+C: ").Append(LabRoom()?.Id).Append('\n');
+            r.Check(LabRoom() == Db.Get().RoomTypes.Bedroom, "owned by two who are not partners: a Luxury Barracks", LabRoom()?.Id);
+
+            as2.Unassign();
+            as2.Assign(b);
+            yield return RunFor(2f);
+            r.Check(LabRoom() == Db.Get().RoomTypes.PrivateBedroom, "back to the partners: a Private Bedroom", LabRoom()?.Id);
+
+            SetBond(a, b, 20f, 5f);
+            l.Sim1000ms(1f);
+            r.Check(ab.Tie != Tie.Partner, "the partnership ends", ab.Tie.ToString());
+            yield return RunFor(2f);
+            o.Append("  ended: ").Append(LabRoom()?.Id).Append('\n');
+            r.Check(LabRoom() == Db.Get().RoomTypes.Bedroom, "when it ends, the room is a Luxury Barracks again", LabRoom()?.Id);
+
+            SetBond(a, b, 78f, 24f);
+            for (int i = 0; i < 3 && ab.Tie != Tie.Partner; i++) l.Sim1000ms(1f);
+            r.Equal(Tie.Partner, ab.Tie, "partners again");
+            yield return RunFor(2f);
+            r.Check(LabRoom() == Db.Get().RoomTypes.PrivateBedroom, "and the room is a Private Bedroom again", LabRoom()?.Id);
         }
 
         private static void Wake(StringBuilder o)

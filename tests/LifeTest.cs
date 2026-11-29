@@ -90,7 +90,7 @@ namespace OniTests
         private static void Check(StringBuilder o, Report r)
         {
             DupeLife.Core.Options options = DupeLife.Core.Options.Instance;
-            r.Check(options.Fulfilment && options.SocialNeed, "Fulfilment and the Social need on by default");
+            r.Check(options.Fulfilment && options.SocialNeed && options.PartnerBedroom, "Fulfilment, Social need and partner bedroom on by default");
             List<MinionIdentity> d = Dupes();
             r.Check(d.All(m => m.GetComponent<LifeRecord>() != null), "every Duplicant has a record");
             r.Check(d.All(m => LifeRecord.Live.Contains(m.GetComponent<LifeRecord>())), "every record is live");

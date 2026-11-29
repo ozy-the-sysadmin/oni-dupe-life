@@ -260,6 +260,10 @@ namespace DupeLife.Social
             live ??= LiveById();
             string a = live.TryGetValue(p.A, out MinionIdentity ma) && ma != null ? ma.GetProperName() : "?";
             string b = live.TryGetValue(p.B, out MinionIdentity mb) && mb != null ? mb.GetProperName() : "?";
+            if (old == Tie.Partner || now == Tie.Partner)
+            {
+                Places.PartnerBedroom.OnPartnersChanged(ma, mb);
+            }
             switch (now)
             {
                 case Tie.Friend:

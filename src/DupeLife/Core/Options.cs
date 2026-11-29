@@ -40,6 +40,9 @@ namespace DupeLife.Core
         /// <summary>The Social need: "Well socialised" (+1 morale) and "Lonely" (-1 after days alone).</summary>
         [JsonProperty] public bool SocialNeed { get; set; } = true;
 
+        /// <summary>A room with exactly two Comfy Beds owned by two partners counts as a Private Bedroom. Needs <see cref="Social"/>.</summary>
+        [JsonProperty] public bool PartnerBedroom { get; set; } = true;
+
         /// <summary>Cycles in a year: a Duplicant's print day comes round once a year.</summary>
         [JsonProperty] public int YearCycles { get; set; } = 50;
 

@@ -33,6 +33,7 @@ staticID `DupeLife`, assembly and namespace `DupeLife`, log prefix `[DupeLife]`.
   the bad event met on most days is their pet peeve and counts double.
 - **Social need**: chats, greetings, meals and breaks with others fill it, each cycle drains it. "Well socialised" (+1
   morale) while high, "Lonely" (-1) after three cycles low.
+- **Partner bedroom**: a room with exactly two Comfy Beds owned by two partners counts as a Private Bedroom.
 
 Every number is in `src/DupeLife/Social/Tuning.cs`, `Social/Moments.cs`, `Life/LifeEvent.cs` and `Life/LifeRecord*.cs`.
 
@@ -43,12 +44,12 @@ One switch per part, read when the game starts from `mods\config\DupeLife\config
 
 ```json
 { "Social": true, "LifeTab": true, "SharedBed": true, "Affinity": true, "Fulfilment": true, "SocialNeed": true,
-  "YearCycles": 50 }
+  "PartnerBedroom": true, "YearCycles": 50 }
 ```
 
 A part that is off adds nothing to a colony that never used it; what a colony already has from it (its ties, side
 B's sleeper, a Duplicant's days) stays in the save untouched and comes back when the part is on again; the Social
-need's effects are dropped while it is off. `Affinity` needs `Social`.
+need's effects are dropped while it is off. `Affinity` and `PartnerBedroom` need `Social`.
 `YearCycles` (10 to 500) sets how often print days come round.
 
 ## Build
