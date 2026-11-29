@@ -16,6 +16,8 @@ namespace DupeLife.Social
         private const int StartedTalking = -594200555;
         private const int Died = 1623392196;
         private const int SleepDisturbedByNoise = 1621815900;
+        /// <summary>Stinky.Emit's reach: 1.5 tiles, squared.</summary>
+        private const float StinkyRangeSq = 2.25f;
 
         public static void Install(Harmony harmony)
         {
@@ -33,6 +35,9 @@ namespace DupeLife.Social
                 typeof(Hooks), postfix: nameof(Telephone_Postfix));
             Patching.Apply(harmony, AccessTools.Method(typeof(StandardWorker), "GetReactionEffect"), "StandardWorker.GetReactionEffect",
                 typeof(Hooks), postfix: nameof(WorkEncouraged_Postfix));
+            Patching.Apply(harmony, AccessTools.Method(typeof(LadderBed.Instance), "OnMoverChanged"), "LadderBed.OnMoverChanged",
+                typeof(Hooks), postfix: nameof(LadderBedMover_Postfix));
+            Patching.Apply(harmony, AccessTools.Method(typeof(Stinky), "Emit"), "Stinky.Emit", typeof(Hooks), postfix: nameof(StinkyEmit_Postfix));
         }
 
         private static void SaveGame_OnPrefabInit_Postfix(SaveGame __instance)
@@ -94,19 +99,83 @@ namespace DupeLife.Social
             }
         }
 
-        /// <summary>A snore, a sneeze or a wail woke a sleeper (data: the noisy object).</summary>
+        /// <summary>
+        /// A noise woke a sleeper (data: the noisy Duplicant). The game's three sources tell themselves apart by the
+        /// emitter: a snorer is asleep (Snorer), a Banshee is on her wail chore (counted as WailedAt instead), anyone else
+        /// sneezed (SneezeMonitor).
+        /// </summary>
         private static void OnWokenUp(MinionIdentity sleeper, object data)
         {
             try
             {
-                if (SocialLedger.Instance != null && data is GameObject source && source.TryGetComponent(out MinionIdentity noisy) && noisy != sleeper)
+                SocialLedger ledger = SocialLedger.Instance;
+                if (ledger == null || !(data is GameObject source) || !source.TryGetComponent(out MinionIdentity noisy) || noisy == sleeper)
                 {
-                    SocialLedger.Instance.AddMoment(noisy, sleeper, MomentKind.WokeUp, noisy);
+                    return;
+                }
+                StaminaMonitor.Instance stamina = noisy.GetSMI<StaminaMonitor.Instance>();
+                if (stamina != null && stamina.IsSleeping())
+                {
+                    ledger.AddMoment(noisy, sleeper, MomentKind.WokenBySnore, noisy);
+                }
+                else if (!(noisy.TryGetComponent(out ChoreDriver driver) && driver.GetCurrentChore() is BansheeChore))
+                {
+                    ledger.AddMoment(noisy, sleeper, MomentKind.WokenBySneeze, noisy);
                 }
             }
             catch (Exception e)
             {
                 Log.WarnOnce("Hooks.WokenUp", e);
+            }
+        }
+
+        /// <summary>
+        /// A Duplicant climbed past an occupied ladder bed: the game wakes its sleeper (SleepDisturbedByMovement, which
+        /// carries no data), so the same test names the climber.
+        /// </summary>
+        private static void LadderBedMover_Postfix(LadderBed.Instance __instance, object obj)
+        {
+            try
+            {
+                WorkerBase sleeper = __instance.m_sleepable != null ? __instance.m_sleepable.worker : null;
+                if (SocialLedger.Instance == null || sleeper == null || !(obj is Pickupable mover) || mover.gameObject == sleeper.gameObject
+                    || !mover.KPrefabID.HasTag(GameTags.BaseMinion) || !mover.TryGetComponent(out Navigator navigator)
+                    || navigator.CurrentNavType != NavType.Ladder)
+                {
+                    return;
+                }
+                if (mover.TryGetComponent(out MinionIdentity climber) && sleeper.TryGetComponent(out MinionIdentity woken))
+                {
+                    SocialLedger.Instance.AddMoment(climber, woken, MomentKind.WokenByClimber, climber);
+                }
+            }
+            catch (Exception e)
+            {
+                Log.WarnOnce("Hooks.LadderBed", e);
+            }
+        }
+
+        /// <summary>A Stinky Duplicant's puff (data: the Stinky one): the game gives SmelledStinky to everyone within 1.5 tiles.</summary>
+        private static void StinkyEmit_Postfix(object data)
+        {
+            try
+            {
+                if (SocialLedger.Instance == null || !(data is GameObject go) || !go.TryGetComponent(out MinionIdentity stinky))
+                {
+                    return;
+                }
+                Vector2 at = go.transform.GetPosition();
+                foreach (MinionIdentity m in Components.LiveMinionIdentities.Items)
+                {
+                    if (m != null && m != stinky && Vector2.SqrMagnitude(at - (Vector2)m.transform.GetPosition()) <= StinkyRangeSq)
+                    {
+                        SocialLedger.Instance.AddMoment(stinky, m, MomentKind.SmelledStinky, stinky);
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                Log.WarnOnce("Hooks.Stinky", e);
             }
         }
 

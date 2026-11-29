@@ -24,8 +24,11 @@ namespace DupeLife.Social
         public const float GreetingWeight = 0.5f;
         /// <summary>Time constant of the mood fading back to 0 without chats (seconds).</summary>
         public const float MoodFade = 3f * Cycle;
-        /// <summary>A happy line counts as bad (or an unhappy one as good) with this chance per point of incompatibility (compatibility).</summary>
-        public const float CompatibilityFlip = 0.4f;
+        /// <summary>
+        /// An unhappy line (disagreement, dissatisfaction) weighs 1 - compatibility times this: up to 1.75 lines between
+        /// the least compatible pair, 0.25 between the most compatible one. Happy lines always weigh 1.
+        /// </summary>
+        public const float DisagreementCompatibility = 0.75f;
 
         // ---- Memories ----
         /// <summary>Share of a memory's value lost per cycle.</summary>

@@ -25,7 +25,6 @@ namespace DupeLife.Social
         [Serialize] private List<LogEntry> log = new List<LogEntry>();
 
         private readonly Dictionary<long, PairData> byKey = new Dictionary<long, PairData>();
-        private readonly System.Random random = new System.Random();
 
         public IReadOnlyList<PairData> Pairs => pairs;
 
@@ -102,15 +101,10 @@ namespace DupeLife.Social
             {
                 return;
             }
-            // Incompatible pairs misread friendly lines; well-matched ones shrug off grumbles.
-            float c = p.Compatibility;
-            if (happy && c < 0f && random.NextDouble() < -c * Tuning.CompatibilityFlip)
+            // A disagreement stings more between incompatible Duplicants; well-matched ones shrug it off.
+            if (!happy)
             {
-                happy = false;
-            }
-            else if (!happy && c > 0f && random.NextDouble() < c * Tuning.CompatibilityFlip)
-            {
-                happy = true;
+                weight *= 1f - p.Compatibility * Tuning.DisagreementCompatibility;
             }
             float target = happy ? Tuning.MoodCap : -Tuning.MoodCap;
             p.Mood += (target - p.Mood) * Tuning.MoodStep * weight;

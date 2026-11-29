@@ -9,6 +9,10 @@
 //   decor          only the mouldings (a room built by an older version of this step)
 //   stage          the first three Duplicants (by name): A+B partners, B+C friends, A+C rivals, C's print day today
 //   sleep          A and B on an all-sleep schedule in the room's beds until both sleep; checks "Slept beside my partner"
+//   moments        the pair moments added in M1, through their hooks: a noise from awake C wakes B (a sneeze); a noise
+//                  from sleeping A (after "sleep") wakes B (a snore, a highlight); a Stinky puff from C reaches B beside
+//                  him and not A in the other bed; an unhappy chat line moves the mood by (1 - 0.75 x compatibility)
+//                  times a happy one. The ladder-bed hook needs a Spaced Out ladder-bed stack and is not run here
 //   wake           their schedules back
 //   bio:<i>        select Duplicant i (by name), open the Bio tab, scroll to the social section
 //   status:<i>     select Duplicant i, open the Status tab (effects), scroll down
@@ -71,6 +75,7 @@ namespace OniTests
                         case "stage": Stage(o, r); e = RunFor(2f); break;
                         case "sleep": e = Sleep(o, r); break;
                         case "wake": Wake(o); break;
+                        case "moments": e = NewMoments(o, r); break;
                         case "bio": e = Bio(int.Parse(p[1]), o, r); break;
                         case "status": e = StatusTab(int.Parse(p[1]), o); break;
                         case "tips":
@@ -301,7 +306,7 @@ namespace OniTests
             l.AddMoment(a, b, MomentKind.SharedMeal);
             l.AddMoment(b, c, MomentKind.SharedBreak);
             l.AddMoment(b, c, MomentKind.PhoneChat);
-            l.AddMoment(a, c, MomentKind.WokeUp, c);
+            l.AddMoment(a, c, MomentKind.WokenBySneeze, c);
             l.AddMoment(a, c, MomentKind.WailedAt, a);
             SetBond(a, b, 78f, 24f);
             SetBond(b, c, 52f, 18f);
@@ -348,6 +353,74 @@ namespace OniTests
             yield return RunFor(9f);
             bool ea = a.GetComponent<Effects>().HasEffect(SocialEffects.SleptBeside), eb = b.GetComponent<Effects>().HasEffect(SocialEffects.SleptBeside);
             r.Check(ea && eb, "both have Slept beside my partner", "A " + ea + " B " + eb);
+        }
+
+        private const int SleepDisturbedByNoise = 1621815900;
+
+        private static bool Remembers(MinionIdentity x, MinionIdentity y, MomentKind kind, MinionIdentity actor)
+        {
+            PairData p = SocialLedger.Instance.Find(SocialLedger.IdOf(x), SocialLedger.IdOf(y));
+            return p != null && p.Memories.Any(m => m.Kind == kind && m.Actor == SocialLedger.IdOf(actor));
+        }
+
+        private static bool Sleeping(MinionIdentity m) => m.GetSMI<StaminaMonitor.Instance>()?.IsSleeping() == true;
+
+        private static IEnumerator NewMoments(StringBuilder o, Report r)
+        {
+            List<MinionIdentity> d = Dupes();
+            if (!r.Require(d.Count >= 3, "three Duplicants")) yield break;
+            MinionIdentity a = d[0], b = d[1], c = d[2];
+            SocialLedger l = SocialLedger.Instance;
+
+            r.Check(!Sleeping(c), "C awake for the sneeze");
+            b.Trigger(SleepDisturbedByNoise, c.gameObject);
+            r.Check(Remembers(b, c, MomentKind.WokenBySneeze, c), "a noise from awake C is a sneeze memory");
+            r.Check(!Remembers(b, c, MomentKind.WokenBySnore, c), "and not a snore");
+            r.Equal(-6f, Moments.Value(MomentKind.WokenBySneeze), "a sneeze counts (value)");
+
+            if (Sleeping(a))
+            {
+                b.Trigger(SleepDisturbedByNoise, a.gameObject);
+                r.Check(Remembers(a, b, MomentKind.WokenBySnore, a), "a noise from sleeping A is a snore memory");
+                r.Check(!Remembers(a, b, MomentKind.WokenBySneeze, a), "and not a sneeze");
+            }
+            else
+            {
+                r.Info("A is not asleep: snore not checked (run the sleep step first)");
+            }
+            foreach (MomentKind kind in new[] { MomentKind.WokenBySnore, MomentKind.WailedAt, MomentKind.Zapped })
+            {
+                r.Check(Moments.IsHighlight(kind) && Moments.Notable(kind) && Mathf.Abs(Moments.Value(kind)) <= 5f, kind + " is a highlight worth at most 5");
+            }
+            int logBefore = l.Log.Count;
+
+            Vector3 cWas = c.transform.GetPosition();
+            c.transform.SetPosition(b.transform.GetPosition());
+            yield return null;
+            Hooks.StinkyEmit_Postfix(c.gameObject);
+            c.transform.SetPosition(cWas);
+            r.Check(Remembers(b, c, MomentKind.SmelledStinky, c), "B beside Stinky C remembers the smell");
+            r.Check(!Remembers(a, c, MomentKind.SmelledStinky, c), "A in the other bed does not",
+                "distance " + K(Vector2.Distance(a.transform.GetPosition(), c.transform.GetPosition())));
+            r.Equal(logBefore, l.Log.Count, "regular moments write no log line");
+
+            PairData ab = l.Find(SocialLedger.IdOf(a), SocialLedger.IdOf(b));
+            PairData ac = l.Find(SocialLedger.IdOf(a), SocialLedger.IdOf(c));
+            foreach (PairData p in new[] { ab, ac })
+            {
+                float keep = p.Mood;
+                p.Mood = 0f;
+                l.OnChatLine(a, p == ab ? b : c, true, 1f);
+                float happy = p.Mood;
+                p.Mood = 0f;
+                l.OnChatLine(a, p == ab ? b : c, false, 1f);
+                float unhappy = -p.Mood;
+                p.Mood = keep;
+                o.Append("  compatibility ").Append(K(p.Compatibility)).Append(": happy line ").Append(K(happy)).Append(", unhappy ").Append(K(unhappy)).Append('
+');
+                r.Near(Tuning.MoodCap * Tuning.MoodStep, happy, 0.001f, "a happy line moves the mood by the plain step");
+                r.Near(happy * (1f - Tuning.DisagreementCompatibility * p.Compatibility), unhappy, 0.001f, "an unhappy line is weighed by compatibility");
+            }
         }
 
         private static void Wake(StringBuilder o)

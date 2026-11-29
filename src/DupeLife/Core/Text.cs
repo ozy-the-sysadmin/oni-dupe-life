@@ -76,7 +76,10 @@ namespace DupeLife
         public static LocString MomentPhoneChat = "Talked on the phone";
         public static LocString MomentLongDistance = "Called across the stars";
         public static LocString MomentBalloon = "{0} gave {1} a balloon";
-        public static LocString MomentWokeUp = "{0} woke {1} up";
+        public static LocString MomentWokenBySneeze = "{0}'s sneeze woke {1}";
+        public static LocString MomentWokenBySnore = "{0}'s snoring woke {1}";
+        public static LocString MomentWokenByClimber = "{0} climbed past {1}'s ladder bed and woke them";
+        public static LocString MomentSmelledStinky = "{1} caught a whiff of {0}";
         public static LocString MomentWailedAt = "{0} wailed at {1}";
         public static LocString MomentZapped = "{0} zapped {1}";
         public static LocString MomentPrintDay = "Celebrated {0}'s print day";

@@ -11,8 +11,10 @@ staticID `DupeLife`, assembly and namespace `DupeLife`, log prefix `[DupeLife]`.
   a fixed **compatibility** (shared interests and a stable per-pair spread), today's **mood** from their chats (capped:
   chats alone never make a tie) and **memories** of moments that fade by 5 % a cycle.
 - Moments come from the game: eating together, sharing a break, flying in the same rocket, a phone call (also between
-  worlds), a balloon from a Balloon Artist, a thumbs-up at work, being woken by a snore or a sneeze, wailed at by a
-  Banshee, zapped by a Shocker, celebrating a print day.
+  worlds), a balloon from a Balloon Artist, a thumbs-up at work, being woken by a sneeze or by someone climbing past a
+  ladder bed, catching a Stinky Duplicant's smell, celebrating a print day. Chat lines set the mood; a disagreement
+  weighs more between incompatible Duplicants. Rare events (a Banshee's wail, a Shocker's zap, a snore through a wall)
+  are highlights: a log line and a small memory only.
 - Ties form with hysteresis: friend at +45 (until +30), rival at -45 (until -30), partner (platonic, one each) at +70
   (until +50).
 - Effects: good company with a friend or partner on breaks and meals, friction with a rival, "Slept beside my partner"
