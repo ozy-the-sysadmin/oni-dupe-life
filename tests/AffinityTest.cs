@@ -9,7 +9,8 @@
 //            start, x2), B x22 and C x26 (a pair, about 21 cells farther), E x42 and F x46 (a pair, about 41 cells
 //            farther); Mess Tables at T1 x8, T2 x30, T3 x33, T5 x44, T6 x45. Three non-Bionic Duplicants: F1, F2, R
 //   relax    each choice: the Duplicant stands at the start (or where said), gets an all-Recreation schedule, and the
-//            Beach Chair whose Relax chore he takes is read
+//            Beach Chair whose Relax chore he takes is read; the corridor gets fresh oxygen before each choice (the
+//            carbon dioxide the three breathe out pools on the floor and sends a Duplicant to MoveToSafety)
 //            - no ties: F2 takes A; R from x28 takes C (the game's nearest-first choice)
 //            - F1 friend of F2, F1 relaxing on B: F2 takes C, beside F1, 21 cells farther (cap 30)
 //            - R rival of F1, F1 on B: R from x28 does not take C, beside F1
@@ -20,7 +21,7 @@
 //            none reserved: the game's first seat (T1); friend on T2: T3; friend on T5: T1 (T6 beyond the cap);
 //            partner on T5: T6; rival on T1 (for R): not T1
 //   view     camera on chairs B and C, close zoom
-//   diag     the corridor's cells (# solid, b building, . gas) and each Duplicant's path cost to every chair
+//   diag     the corridor's cells (# solid, b building, . oxygen, c carbon dioxide), its buildings and each Duplicant's path cost to every chair
 //   cleanup  ties back to none, schedules back, the test schedules deleted
 using System;
 using System.Collections;
@@ -126,19 +127,39 @@ namespace OniTests
             f1 = d[0];
             f2 = d[1];
             rival = d[2];
-            if (!r.Require(FindPlace(f1, out labX, out labY), "lab place found")) yield break;
-            o.Append("  lab ").Append(labX).Append(',').Append(labY).Append("  F1=").Append(Name(f1)).Append(" F2=").Append(Name(f2))
-                .Append(" R=").Append(Name(rival)).Append('\n');
-            WriteState();
-            int[] deleted = new int[1];
-            yield return Carve(labX, labY, LabW, LabH, Interiors, deleted);
-            // Solids displaced out of the walls can settle inside; a second pass clears them.
-            yield return Carve(labX, labY, LabW, LabH, Interiors, deleted);
+            // A failed setup leaves no lab behind for the later steps (they would read an old one at a wrong origin).
+            objs.Clear();
+            if (File.Exists(StateFile)) File.Delete(StateFile);
+            // Fits sees nothing at some world-gen sites that hold Gravitas buildings or wild plants (found inside the
+            // corridor after carving); such a site is left for the next one, so every run gets an empty corridor.
+            HashSet<int> skip = new HashSet<int>();
+            bool empty = false;
+            for (int attempt = 0; attempt < 6 && !empty; attempt++)
+            {
+                if (!r.Require(FindPlace(f1, skip, out labX, out labY), "lab place found")) yield break;
+                o.Append("  lab ").Append(labX).Append(',').Append(labY).Append("  F1=").Append(Name(f1)).Append(" F2=").Append(Name(f2))
+                    .Append(" R=").Append(Name(rival)).Append('\n');
+                WriteState();
+                int[] deleted = new int[1];
+                yield return Carve(labX, labY, LabW, LabH, Interiors, deleted, ring: SimHashes.SuperInsulator);
+                // Solids displaced out of the walls can settle inside; a second pass clears them.
+                yield return Carve(labX, labY, LabW, LabH, Interiors, deleted, ring: SimHashes.SuperInsulator);
+                List<string> foreign = Foreign();
+                empty = foreign.Count == 0;
+                if (!empty)
+                {
+                    o.Append("  site holds ").Append(string.Join(", ", foreign)).Append(": next site\n");
+                    skip.Add(Grid.XYToCell(labX, labY));
+                }
+            }
+            if (!r.Require(empty, "an empty site within 6 tries")) yield break;
             int solid = 0;
             for (int y = 1; y < LabH - 1; y++)
                 for (int x = 1; x < LabW - 1; x++)
                     if (!Grid.Element[L(x, y)].IsGas) solid++;
             if (!r.Require(solid == 0, "the corridor is all air", solid + " cells not gas")) yield break;
+            int plants = ClearForeign();
+            if (plants > 0) o.Append("  removed ").Append(plants).Append(" wild plants from the corridor\n");
             for (int i = 0; i < ChairNames.Length; i++) objs[ChairNames[i]] = Build("BeachChair", L(ChairX[i], 1), o, ChairNames[i]);
             for (int i = 0; i < TableNames.Length; i++) objs[TableNames[i]] = Build("DiningTable", L(TableX[i], 1), o, TableNames[i]);
             foreach (MinionIdentity m in new[] { f1, f2, rival })
@@ -154,7 +175,61 @@ namespace OniTests
             r.Check(ChairNames.All(n => objs[n].GetComponent<Operational>().IsOperational), "every chair operational");
         }
 
-        private static bool FindPlace(MinionIdentity d, out int x0, out int y0)
+        /// <summary>World-gen buildings (Gravitas facilities, tiles) in the lab or its walls, apart from wild plants.</summary>
+        private static List<string> Foreign()
+        {
+            HashSet<GameObject> found = new HashSet<GameObject>();
+            for (int y = 0; y < LabH; y++)
+                for (int x = 0; x < LabW; x++)
+                    for (int l = 0; l < (int)ObjectLayer.NumLayers; l++)
+                    {
+                        if (l == (int)ObjectLayer.Pickupables) continue;
+                        GameObject b = Grid.Objects[L(x, y), l];
+                        if (b != null && !b.HasTag(GameTags.Plant) && !b.name.StartsWith("ExteriorWall") && b.GetComponent<MinionIdentity>() == null) found.Add(b);
+                    }
+            return found.Select(b => b.name).Distinct().ToList();
+        }
+
+        /// <summary>Wild plants left inside the carved corridor (Fits does not see them either) are destroyed.</summary>
+        private static int ClearForeign()
+        {
+            HashSet<GameObject> found = new HashSet<GameObject>();
+            for (int y = 1; y < LabH - 1; y++)
+                for (int x = 1; x < LabW - 1; x++)
+                {
+                    GameObject b = Grid.Objects[L(x, y), (int)ObjectLayer.Building];
+                    if (b != null && b.HasTag(GameTags.Plant)) found.Add(b);
+                }
+            foreach (GameObject b in found) Util.KDestroyGameObject(b);
+            return found.Count;
+        }
+
+        /// <summary>
+        /// Fresh oxygen in every open cell. Three Duplicants breathing in the sealed corridor leave carbon dioxide on its
+        /// floor within minutes, and a Duplicant in an unsafe cell runs MoveToSafety instead of choosing a chair, so
+        /// each choice starts in clean air at room temperature.
+        /// </summary>
+        private static void FreshAir()
+        {
+            for (int y = 1; y < LabH - 1; y++)
+                for (int x = 1; x < LabW - 1; x++)
+                {
+                    int c = L(x, y);
+                    if (!Grid.Solid[c] && Grid.Element[c].IsGas)
+                        SimMessages.ReplaceElement(c, SimHashes.Oxygen, CellEventLogger.Instance.SandBoxTool, 1.2f, 293f);
+                }
+        }
+
+        private static int Co2Cells()
+        {
+            int n = 0;
+            for (int y = 1; y < LabH - 1; y++)
+                for (int x = 1; x < LabW - 1; x++)
+                    if (Grid.Element[L(x, y)].id == SimHashes.CarbonDioxide) n++;
+            return n;
+        }
+
+        private static bool FindPlace(MinionIdentity d, HashSet<int> skip, out int x0, out int y0)
         {
             int world = d.GetMyWorldId();
             Vector2I c = Grid.PosToXY(d.transform.position);
@@ -166,7 +241,7 @@ namespace OniTests
             list.Sort((p, q) => (Math.Abs(p.x - c.x) + Math.Abs(p.y - c.y)).CompareTo(Math.Abs(q.x - c.x) + Math.Abs(q.y - c.y)));
             foreach (Vector2I p in list)
             {
-                if (Fits(p.x, p.y, world))
+                if (!skip.Contains(Grid.XYToCell(p.x, p.y)) && Fits(p.x, p.y, world))
                 {
                     x0 = p.x;
                     y0 = p.y;
@@ -274,19 +349,38 @@ namespace OniTests
                 if (!string.IsNullOrEmpty(id) && fx.HasEffect(id)) fx.Remove(id);
         }
 
-        /// <summary>Puts the Duplicant at <paramref name="x"/>, lets him relax and returns the chair he chose.</summary>
+        /// <summary>
+        /// Puts the Duplicant at <paramref name="x"/>, lets him relax and returns the chair he chose. The choice counts
+        /// only when it was made from where he was put: one made elsewhere (another chore such as MoveToSafety walked
+        /// him off first) is noted and made again, once.
+        /// </summary>
         private static IEnumerator Choose(MinionIdentity m, int x, string[] result, StringBuilder o)
         {
-            Release(m);
-            Fresh(m);
-            Teleport(m, x);
-            yield return RunFor(0.5f);
-            Teleport(m, x);
-            SetSchedule(m, true);
-            bool[] ok = new bool[1];
-            yield return RunUntil(() => RelaxTarget(m) != null, 30f, ok);
-            result[0] = ChairOf(RelaxTarget(m));
-            o.Append("  ").Append(Name(m)).Append(" from x").Append(x).Append(" -> ").Append(result[0]).Append('\n');
+            for (int attempt = 0; attempt < 2; attempt++)
+            {
+                Release(m);
+                Fresh(m);
+                FreshAir();
+                Teleport(m, x);
+                yield return RunFor(0.5f);
+                Teleport(m, x);
+                SetSchedule(m, true);
+                bool[] ok = new bool[1];
+                int[] from = { -1 };
+                yield return RunUntil(() =>
+                {
+                    if (RelaxTarget(m) == null) return false;
+                    from[0] = Grid.PosToXY(m.transform.position).x - labX;
+                    return true;
+                }, 30f, ok);
+                result[0] = ChairOf(RelaxTarget(m));
+                o.Append("  ").Append(Name(m)).Append(" from x").Append(x).Append(" -> ").Append(result[0]);
+                if (!ok[0]) o.Append(" (no Relax chore in 30 s: ").Append(Doing(m)).Append(')');
+                bool inPlace = ok[0] && Math.Abs(from[0] - x) <= 1;
+                if (ok[0] && !inPlace) o.Append(" (chosen at x").Append(from[0]).Append(", not where he was put)");
+                o.Append('\n');
+                if (inPlace) yield break;
+            }
         }
 
         private static void Enable(string chair, bool on) => objs[chair].GetComponent<BuildingEnabledButton>().IsEnabled = on;
@@ -408,10 +502,28 @@ namespace OniTests
                 for (int x = 0; x < LabW; x++)
                 {
                     int c = L(x, y);
-                    row.Append(Grid.Solid[c] ? '#' : Grid.Objects[c, (int)ObjectLayer.Building] != null ? 'b' : Grid.Element[c].IsGas ? '.' : '~');
+                    row.Append(Grid.Solid[c] ? '#' : Grid.Objects[c, (int)ObjectLayer.Building] != null ? 'b' : Grid.Element[c].id == SimHashes.CarbonDioxide ? 'c' : Grid.Element[c].id == SimHashes.Oxygen ? '.' : Grid.Element[c].IsGas ? 'g' : '~');
                 }
                 o.Append(row).Append('\n');
             }
+            o.Append("  carbon dioxide cells: ").Append(Co2Cells()).Append('\n');
+            o.Append("  floor K:");
+            for (int x = 1; x < LabW - 1; x += 4) o.Append(' ').Append(x).Append('=').Append(Grid.Temperature[L(x, 1)].ToString("F0"));
+            o.Append("  rock outside K: ").Append(Grid.Temperature[L(-2, 2)].ToString("F0")).Append(" / ").Append(Grid.Temperature[L(LabW + 1, 2)].ToString("F0"));
+            foreach (MinionIdentity m in new[] { f1, f2, rival })
+            {
+                int mc = Grid.PosToCell(m);
+                o.Append("\n  ").Append(Name(m)).Append(" cell safe flags ").Append(SafeCellQuery.GetFlags(mc, m.GetComponent<MinionBrain>()));
+            }
+            o.Append('\n');
+            HashSet<GameObject> seen = new HashSet<GameObject>();
+            for (int y = 0; y < LabH; y++)
+                for (int x = 0; x < LabW; x++)
+                {
+                    GameObject b = Grid.Objects[L(x, y), (int)ObjectLayer.Building];
+                    if (b != null && seen.Add(b))
+                        o.Append("  ").Append(ChairOf(b)).Append(" at ").Append(x).Append(',').Append(y).Append(" (").Append(b.name).Append(")\n");
+                }
             foreach (MinionIdentity m in new[] { f1, f2, rival })
             {
                 Vector2I xy = Grid.PosToXY(m.transform.position);
