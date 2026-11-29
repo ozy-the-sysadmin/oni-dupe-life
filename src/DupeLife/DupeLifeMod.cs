@@ -1,7 +1,6 @@
 using System;
 using DupeLife.Core;
 using DupeLife.Places;
-using DupeLife.Rooms;
 using DupeLife.Social;
 using DupeLife.Ui;
 using HarmonyLib;
@@ -19,7 +18,6 @@ namespace DupeLife
                 Text.Register();
                 Patching.Apply(harmony, AccessTools.Method(typeof(Db), nameof(Db.Initialize)), "Db.Initialize", typeof(DupeLifeMod),
                     postfix: nameof(Db_Initialize_Postfix));
-                SharedQuarters.Install(harmony);
                 SharedBed.Install(harmony);
                 Hooks.Install(harmony);
                 Affinity.Install(harmony);

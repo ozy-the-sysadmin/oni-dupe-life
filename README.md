@@ -20,8 +20,6 @@ staticID `DupeLife`, assembly and namespace `DupeLife`, log prefix `[DupeLife]`.
   print day every 100 cycles.
 - **Affinity at breaks** (prototype): Duplicants walk up to 30 cells farther (partners 50) to relax or eat beside a
   friend, and up to 30 farther to keep away from a rival (`Social/Affinity.cs`).
-- **Shared Quarters**: a new bedroom type with exactly two Comfy Beds. Its own bonus is the Luxury Barracks'; partners
-  who sleep there get the partner bonus on top.
 - The Duplicant's Bio tab has a Relationships section; its "Social log" line opens the colony's ties, recent events and
   coming print days. Nothing pops up during play.
 
@@ -57,5 +55,5 @@ Each test lists its steps in its header comment (`tests/RelationshipsLab.cs`, `t
 ## Save safety
 
 All colony data sits in one component on the colony's SaveGame object, and the effects are the mod's own ids: the game
-skips both when a save loads without the mod. Room types are worked out again on load, so Shared Quarters become a
-Luxury Barracks.
+skips both when a save loads without the mod. Room types are not saved:
+the game works them out again on load.

@@ -100,14 +100,6 @@ namespace DupeLife
         public static LocString EffectPrintDayName = "Print day";
         public static LocString EffectPrintDayTooltip = "Today is the anniversary of their printing.";
 
-        // ---- Shared Quarters ----
-        public static LocString RoomName = "Shared Quarters";
-        public static LocString RoomDescription = "A bedroom for two.";
-        public static LocString RoomTooltip = "A bedroom with exactly two Comfy Beds. Partners who sleep here get an extra bonus.";
-        public static LocString RoomEffect = "- Morale bonus, more for partners";
-        public static LocString CriterionTwoBedsName = "Two Comfy Beds";
-        public static LocString CriterionTwoBedsDescription = "Requires exactly two Comfy Beds.";
-
         private const string Root = "DUPELIFE.";
 
         /// <summary>Gives every field a key in the game's string table, so the game's translation lookup can replace it.</summary>

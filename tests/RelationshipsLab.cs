@@ -2,10 +2,10 @@
 //   oniprobe.ps1 start -Background
 //   oniprobe.ps1 test tests\RelationshipsLab.cs OniTests.RelationshipsLab.Run "check;natural:120" -Background
 // Steps (';'-separated):
-//   check          ledger, effects, Shared Quarters registered
+//   check          ledger and effects registered, no Shared Quarters room type
 //   natural:<s>    run the game <s> game seconds untouched and report what the real hooks recorded
 //   find; carve    a 14x7 sealed room near the colony (origin kept in the state folder)
-//   room           two Comfy Beds and two crown mouldings in it; checks the room is Shared Quarters
+//   room           two Comfy Beds and two crown mouldings in it; checks the room is a Luxury Barracks
 //   decor          only the mouldings (a room built by an older version of this step)
 //   stage          the first three Duplicants (by name): A+B partners, B+C friends, A+C rivals, C's print day today
 //   sleep          A and B on an all-sleep schedule in the room's beds until both sleep; checks "Slept beside my partner"
@@ -17,13 +17,14 @@
 //   rooms          room overlay over the lab
 //   close          close dialogs, deselect, overlay off
 //   run:<s>        run <s> game seconds
+//   oldsave        after loading a save made with Shared Quarters (TestLab.Load DupeLife_OldSQ, made by the old build with
+//                  "find;carve;room;stage;sleep;save:DupeLife_OldSQ"): the lab room is a Luxury Barracks, the ties are kept
 using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
-using DupeLife.Rooms;
 using DupeLife.Social;
 using Klei.AI;
 using UnityEngine;
@@ -86,6 +87,7 @@ namespace OniTests
                             o.Append("  saved ").Append(SaveLoader.Instance.Save(Kit.SaveDir + p[1] + ".sav", false, false)).AppendLine();
                             break;
                         case "report": Report(o); break;
+                        case "oldsave": e = OldSave(o, r); break;
                         default: r.Check(false, "known step " + p[0]); break;
                     }
                 }
@@ -125,8 +127,8 @@ namespace OniTests
             {
                 r.Check(Db.Get().effects.TryGet(id) != null, "effect " + id);
             }
-            r.Check(SharedQuarters.Type != null && Db.Get().RoomTypes.TryGet(SharedQuarters.Id) != null, "Shared Quarters registered");
-            r.Check(Db.Get().RoomTypes.Bedroom.upgrade_paths.Contains(SharedQuarters.Type), "Luxury Barracks upgrades to Shared Quarters");
+            r.Check(Db.Get().RoomTypes.TryGet(OldSharedQuartersId) == null, "no Shared Quarters room type");
+            r.Check((Db.Get().RoomTypes.Bedroom.upgrade_paths ?? new RoomType[0]).All(t => t.Id != OldSharedQuartersId), "Luxury Barracks upgrades as in vanilla");
             o.Append("  dupes ").Append(string.Join(", ", Dupes().Select(m => m.GetProperName()))).Append('\n');
             Report(o);
         }
@@ -260,16 +262,23 @@ namespace OniTests
         {
             yield return RunFor(2f);
             Room room = Game.Instance.roomProber.GetCavityForCell(L(4, 2))?.room;
-            o.Append("  room ").Append(room == null ? "none" : room.roomType.Id + " cells=" + room.cavity.NumCells).Append('\n');
-            if (room != null && room.roomType != SharedQuarters.Type)
-            {
-                foreach (RoomConstraints.Constraint c in new[] { SharedQuarters.Type.primary_constraint }.Concat(SharedQuarters.Type.additional_constraints))
-                {
-                    o.Append("   ").Append(c.name).Append(": ").Append(c.isSatisfied(room)).Append('\n');
-                }
-                o.Append("   buildings: ").Append(string.Join(", ", room.buildings.Select(b => b.PrefabTag.Name))).Append('\n');
-            }
-            r.Check(room != null && room.roomType == SharedQuarters.Type, "the room is Shared Quarters");
+            o.Append("  room ").Append(room == null ? "none" : room.roomType.Id + " cells=" + room.cavity.NumCells).Append('
+');
+            r.Check(room != null && room.roomType == Db.Get().RoomTypes.Bedroom, "two Comfy Beds make a Luxury Barracks", room?.roomType.Id);
+        }
+
+        /// <summary>Id of the Shared Quarters room type, now removed: room types are worked out again on load, so it must not come back.</summary>
+        private const string OldSharedQuartersId = "GravitasRel_SharedQuarters";
+
+        private static IEnumerator OldSave(StringBuilder o, Report r)
+        {
+            if (!r.Require(labWorld >= 0, "lab origin kept from the old run")) yield break;
+            yield return RoomCheck(o, r);
+            List<MinionIdentity> d = Dupes();
+            SocialLedger l = SocialLedger.Instance;
+            PairData ab = l?.Find(SocialLedger.IdOf(d[0]), SocialLedger.IdOf(d[1]));
+            r.Check(ab != null && ab.Tie == Tie.Partner, "the saved partners are still partners", ab?.Tie.ToString() ?? "no pair");
+            Report(o);
         }
 
         // ---- Staging ----
