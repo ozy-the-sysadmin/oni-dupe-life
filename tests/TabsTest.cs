@@ -1,12 +1,12 @@
-// Details panel tabs (milestone P2), run with the Gravitas Toolkit harness:
-//   probe.ps1 start -Background -ExtraMods <path>\oni-dupe-life\src\DupeLife\DupeLife.csproj
-//   probe.ps1 test <path>\TabsTest.cs ToolkitTests.TabsTest.Run "check" -Background
-//   probe.ps1 test <path>\TabsTest.cs ToolkitTests.TabsTest.Run "scale:1.35;show:needs" -Background   (then send screenshot)
+// Details panel tabs (milestone P2), run with the toolbox's harness from the repository root (<toolbox>\harness\oniprobe.ps1):
+//   oniprobe.ps1 start -Background
+//   oniprobe.ps1 test tests\TabsTest.cs OniTests.TabsTest.Run "check" -Background
+//   oniprobe.ps1 test tests\TabsTest.cs OniTests.TabsTest.Run "scale:1.35;show:needs" -Background   (then send screenshot)
 // Steps (';'-separated):
-//   check          select a Duplicant: six tabs shown; Needs shows the need rows and morale rows, and they change as the
-//                  game runs; Social lists the ledger's pairs as the ledger has them and follows a change of bond; a
-//                  second Duplicant shows its own rows; a building hides both tabs and falls back to Status; a
-//                  Duplicant again shows them
+//   check          select a Duplicant: five tabs shown (Status, Bio, Properties, Needs, Social); Needs shows
+//                  the need rows and morale rows, and they change as the game runs; Social lists the ledger's pairs as
+//                  the ledger has them and follows a change of bond; a second Duplicant shows its own rows; a building
+//                  hides both tabs and falls back to Status; a Duplicant again shows them
 //   show:<tab>     select the first Duplicant, open "needs" or "social", pause (for a screenshot)
 //   scale:<f>      sets the game's UI scale (every KCanvasScaler; not saved)
 using System;
@@ -18,9 +18,9 @@ using System.Text;
 using DupeLife.Social;
 using DupeLife.Ui;
 using UnityEngine;
-using static ToolkitTests.TestLab;
+using static OniTests.TestLab;
 
-namespace ToolkitTests
+namespace OniTests
 {
     public static class TabsTest
     {
@@ -65,7 +65,7 @@ namespace ToolkitTests
                     yield return cur;
                 }
             }
-            o.Append(r.Summary()).Append('\n');
+            r.Summary();
         }
 
         private static DetailTabHeader Header => DetailsScreen.Instance.tabHeader;
@@ -104,7 +104,7 @@ namespace ToolkitTests
             string shown = string.Join(", ", Header.tabs.Where(kv => kv.Value.gameObject.activeSelf).Select(kv => kv.Key).ToArray());
             o.Append("  tabs shown: ").Append(shown).Append('\n');
             r.Check(TabShown(DupeTabs.NeedsId) && TabShown(DupeTabs.SocialId), "Needs and Social tabs shown for a Duplicant", shown);
-            r.Equal(6, Header.tabs.Count(kv => kv.Value.gameObject.activeSelf), "tabs shown for a Duplicant");
+            r.Equal(5, Header.tabs.Count(kv => kv.Value.gameObject.activeSelf), "tabs shown for a Duplicant (Errands is for buildings)");
             foreach (string id in new[] { DupeTabs.NeedsId, DupeTabs.SocialId })
             {
                 UnityEngine.UI.Image icon = Header.tabs[id].GetComponent<HierarchyReferences>().GetReference<UnityEngine.UI.Image>("icon");

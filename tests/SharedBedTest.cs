@@ -1,14 +1,14 @@
-// Shared Comfy Bed (milestone P1), run with the Gravitas Toolkit harness:
-//   probe.ps1 start -Background -Save B5_E1_SO.sav -ExtraMods <path>\oni-dupe-life\src\DupeLife\DupeLife.csproj
-//   probe.ps1 test <path>\SharedBedTest.cs ToolkitTests.SharedBedTest.Run "setup;sleep;view;save:SharedBed_P1" -Background
-//   probe.ps1 test <path>\SharedBedTest.cs ToolkitTests.TestLab.Load SharedBed_P1 -Background
-//   probe.ps1 test <path>\SharedBedTest.cs ToolkitTests.SharedBedTest.Run "restored" -Background
+// Shared Comfy Bed (milestone P1), run with the toolbox's harness from the repository root (<toolbox>\harness\oniprobe.ps1):
+//   oniprobe.ps1 start -Background -Save B5_E1_SO.sav
+//   oniprobe.ps1 test tests\SharedBedTest.cs OniTests.SharedBedTest.Run "setup;sleep;view;save:SharedBed_P1" -Background
+//   oniprobe.ps1 test tests\SharedBedTest.cs OniTests.TestLab.Load SharedBed_P1 -Background
+//   oniprobe.ps1 test tests\SharedBedTest.cs OniTests.SharedBedTest.Run "restored" -Background
 // Steps (';'-separated):
 //   setup          carve a sealed 10x7 lab near the colony, one Comfy Bed and two crown mouldings: a Private Bedroom
 //   sleep          two Duplicants (first two non-Bionic by name): A owns the bed, B its second side; an all-sleep
 //                  schedule until both sleep; checks both sleep on that bed at once, on opposite halves, and both get
 //                  the Private Bedroom effects
-//   view           camera on the bed, close zoom (then `probe.ps1 send screenshot`)
+//   view           camera on the bed, close zoom (then `oniprobe.ps1 send screenshot`)
 //   wake           their schedules back
 //   save:<name>    pause and save to ToolkitTest\<name>.sav; the bed's cell and both names go to the state folder
 //   restored       after loading that save: side B's owner and side A's owner are back
@@ -25,9 +25,9 @@ using System.Text;
 using DupeLife.Places;
 using Klei.AI;
 using UnityEngine;
-using static ToolkitTests.TestLab;
+using static OniTests.TestLab;
 
-namespace ToolkitTests
+namespace OniTests
 {
     public static class SharedBedTest
     {
@@ -89,7 +89,7 @@ namespace ToolkitTests
                     yield return cur;
                 }
             }
-            o.Append(r.Summary()).Append('\n');
+            r.Summary();
         }
 
         private static int L(int x, int y) => Grid.XYToCell(labX + x, labY + y);

@@ -1,6 +1,6 @@
-﻿// In-game lab for Dupe Life, run with the Gravitas Toolkit harness:
-//   probe.ps1 start -Background -ExtraMods ..\..\oni-dupe-life\src\DupeLife\DupeLife.csproj
-//   probe.ps1 test <path>\RelationshipsLab.cs ToolkitTests.RelationshipsLab.Run "check;natural:120" -Background
+// In-game lab for Dupe Life, run with the toolbox's harness from the repository root (<toolbox>\harness\oniprobe.ps1):
+//   oniprobe.ps1 start -Background
+//   oniprobe.ps1 test tests\RelationshipsLab.cs OniTests.RelationshipsLab.Run "check;natural:120" -Background
 // Steps (';'-separated):
 //   check          ledger, effects, Shared Quarters registered
 //   natural:<s>    run the game <s> game seconds untouched and report what the real hooks recorded
@@ -27,9 +27,9 @@ using DupeLife.Rooms;
 using DupeLife.Social;
 using Klei.AI;
 using UnityEngine;
-using static ToolkitTests.TestLab;
+using static OniTests.TestLab;
 
-namespace ToolkitTests
+namespace OniTests
 {
     public static class RelationshipsLab
     {
@@ -112,7 +112,7 @@ namespace ToolkitTests
                     }
                 }
             }
-            o.Append(r.Summary()).Append('\n');
+            r.Summary();
         }
 
         private static List<MinionIdentity> Dupes() => Kit.Dupes().OrderBy(m => m.GetProperName()).ToList();
