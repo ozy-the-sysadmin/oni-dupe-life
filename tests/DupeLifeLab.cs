@@ -274,8 +274,7 @@ namespace OniTests
         {
             yield return RunFor(2f);
             Room room = Game.Instance.roomProber.GetCavityForCell(L(4, 2))?.room;
-            o.Append("  room ").Append(room == null ? "none" : room.roomType.Id + " cells=" + room.cavity.NumCells).Append('
-');
+            o.Append("  room ").Append(room == null ? "none" : room.roomType.Id + " cells=" + room.cavity.NumCells).Append('\n');
             r.Check(room != null && room.roomType == Db.Get().RoomTypes.Bedroom, "two Comfy Beds make a Luxury Barracks", room?.roomType.Id);
         }
 
@@ -357,7 +356,10 @@ namespace OniTests
             }
             bool[] ok = new bool[1];
             yield return RunUntil(() => a.HasTag(GameTags.Asleep) && b.HasTag(GameTags.Asleep), 240f, ok, null, 3);
-            r.Check(ok[0], "both asleep in the room");
+            CavityInfo lab = Game.Instance.roomProber.GetCavityForCell(L(4, 2));
+            bool inLab = lab != null && Game.Instance.roomProber.GetCavityForCell(Grid.PosToCell(a)) == lab
+                && Game.Instance.roomProber.GetCavityForCell(Grid.PosToCell(b)) == lab;
+            r.Check(ok[0] && inLab, "both asleep in the room", "asleep " + ok[0] + ", in the lab " + inLab);
             yield return RunFor(9f);
             bool ea = a.GetComponent<Effects>().HasEffect(SocialEffects.SleptBeside), eb = b.GetComponent<Effects>().HasEffect(SocialEffects.SleptBeside);
             r.Check(ea && eb, "both have Slept beside my partner", "A " + ea + " B " + eb);
@@ -406,10 +408,10 @@ namespace OniTests
             c.transform.SetPosition(b.transform.GetPosition());
             yield return null;
             Hooks.StinkyEmit_Postfix(c.gameObject);
+            float distance = Vector2.Distance(a.transform.GetPosition(), c.transform.GetPosition());
             c.transform.SetPosition(cWas);
             r.Check(Remembers(b, c, MomentKind.SmelledStinky, c), "B beside Stinky C remembers the smell");
-            r.Check(!Remembers(a, c, MomentKind.SmelledStinky, c), "A in the other bed does not",
-                "distance " + K(Vector2.Distance(a.transform.GetPosition(), c.transform.GetPosition())));
+            r.Check(!Remembers(a, c, MomentKind.SmelledStinky, c), "A in the other bed does not", "distance " + K(distance));
             r.Equal(logBefore, l.Log.Count, "regular moments write no log line");
 
             PairData ab = l.Find(SocialLedger.IdOf(a), SocialLedger.IdOf(b));
@@ -424,8 +426,7 @@ namespace OniTests
                 l.OnChatLine(a, p == ab ? b : c, false, 1f);
                 float unhappy = -p.Mood;
                 p.Mood = keep;
-                o.Append("  compatibility ").Append(K(p.Compatibility)).Append(": happy line ").Append(K(happy)).Append(", unhappy ").Append(K(unhappy)).Append('
-');
+                o.Append("  compatibility ").Append(K(p.Compatibility)).Append(": happy line ").Append(K(happy)).Append(", unhappy ").Append(K(unhappy)).Append('\n');
                 r.Near(Tuning.MoodCap * Tuning.MoodStep, happy, 0.001f, "a happy line moves the mood by the plain step");
                 r.Near(happy * (1f - Tuning.DisagreementCompatibility * p.Compatibility), unhappy, 0.001f, "an unhappy line is weighed by compatibility");
             }
@@ -453,6 +454,8 @@ namespace OniTests
             SetBond(a, c, 62f, 20f);
             l.Sim1000ms(1f);
             r.Equal(Tie.Friend, ac.Tie, "C has a best friend already: A stays a friend");
+            SetBond(a, c, -55f, -20f);
+            ac.Tie = acWas;
 
             int pull = 0, push = 0;
             Affinity.Weigh(Tie.BestFriend, 1f, ref pull, ref push);
@@ -466,8 +469,6 @@ namespace OniTests
             foreach (LogEntry e in l.Log.Skip(log)) o.Append("  log ").Append(e.Describe()).Append('\n');
 
             SetBond(b, c, 52f, 18f);
-            SetBond(a, c, -55f, -20f);
-            ac.Tie = acWas;
             l.Sim1000ms(1f);
             yield return null;
         }
