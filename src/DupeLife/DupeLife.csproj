@@ -16,6 +16,7 @@
     <DoNotPublicize Include="Assembly-CSharp:Components+Cmps`1.OnAdd" />
     <DoNotPublicize Include="Assembly-CSharp:Components+Cmps`1.OnRemove" />
     <DoNotPublicize Include="Assembly-CSharp:DiscoveredResources.OnDiscover" />
+    <DoNotPublicize Include="Assembly-CSharp:Assignable.OnAssign" />
     <!-- Our KMonoBehaviours override these protected virtuals as protected. -->
     <DoNotPublicize Include="Assembly-CSharp-firstpass:KMonoBehaviour.OnPrefabInit" />
     <DoNotPublicize Include="Assembly-CSharp-firstpass:KMonoBehaviour.OnSpawn" />

@@ -8,6 +8,11 @@ namespace DupeLife
     /// </summary>
     internal static class Text
     {
+        // ---- Shared Comfy Bed ----
+        public static LocString SharedBedSideName = "{0} (second sleeper)";
+        public static LocString SharedBedSecondSleeper = "Second sleeper";
+        public static LocString SharedBedSecondSleeperTooltip = "Choose who sleeps on the other half of this bed.";
+
         // ---- Ties ----
         public static LocString TieFriend = "Friend";
         public static LocString TiePartner = "Partner";
