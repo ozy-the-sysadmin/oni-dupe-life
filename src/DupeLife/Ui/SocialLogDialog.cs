@@ -83,6 +83,6 @@ namespace DupeLife.Ui
             }
         }
 
-        private static int Order(Tie tie) => tie == Tie.Partner ? 0 : tie == Tie.Friend ? 1 : 2;
+        private static int Order(Tie tie) => tie == Tie.Partner ? 0 : tie == Tie.BestFriend ? 1 : tie == Tie.Friend ? 2 : 3;
     }
 }

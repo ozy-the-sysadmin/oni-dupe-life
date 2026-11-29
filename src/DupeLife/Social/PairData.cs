@@ -10,6 +10,8 @@ namespace DupeLife.Social
         Friend = 1,
         Partner = 2,
         Rival = 3,
+        /// <summary>One per Duplicant, between friend and partner.</summary>
+        BestFriend = 4,
     }
 
     /// <summary>
@@ -102,6 +104,8 @@ namespace DupeLife.Social
         Grief = 6,
         PrintDay = 7,
         Moment = 8,
+        BecameBestFriends = 9,
+        BestFriendsEnded = 10,
     }
 
     /// <summary>A line of the social log. Names are kept as text, so the line still reads after a death.</summary>
@@ -123,6 +127,8 @@ namespace DupeLife.Social
             {
                 case LogKind.BecameFriends: return string.Format(Text.EventBecameFriends, NameA, NameB);
                 case LogKind.BecamePartners: return string.Format(Text.EventBecamePartners, NameA, NameB);
+                case LogKind.BecameBestFriends: return string.Format(Text.EventBecameBestFriends, NameA, NameB);
+                case LogKind.BestFriendsEnded: return string.Format(Text.EventBestFriendsEnded, NameA, NameB);
                 case LogKind.BecameRivals: return string.Format(Text.EventBecameRivals, NameA, NameB);
                 case LogKind.Drifted: return string.Format(Text.EventDrifted, NameA, NameB);
                 case LogKind.MadeUp: return string.Format(Text.EventMadeUp, NameA, NameB);

@@ -42,6 +42,8 @@ namespace DupeLife.Social
         public const float FriendHold = 30f;
         public const float RivalForm = -45f;
         public const float RivalHold = -30f;
+        public const float BestFriendForm = 60f;
+        public const float BestFriendHold = 45f;
         public const float PartnerForm = 70f;
         public const float PartnerHold = 50f;
 
@@ -69,6 +71,7 @@ namespace DupeLife.Social
         public const int PathCostPerCell = 10;
         /// <summary>At most this many cells farther to relax or eat near a friend.</summary>
         public const int FriendDetourCells = 30;
+        public const int BestFriendDetourCells = 40;
         public const int PartnerDetourCells = 50;
         /// <summary>At most this many cells farther to keep away from a rival.</summary>
         public const int RivalDetourCells = 30;

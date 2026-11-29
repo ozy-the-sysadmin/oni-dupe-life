@@ -79,7 +79,7 @@ namespace DupeLife.Ui
             {
                 Dictionary<int, MinionIdentity> live = SocialLedger.LiveById();
                 List<PairData> mine = ledger.PairsOf(id);
-                foreach (Tie tie in new[] { Tie.Partner, Tie.Friend, Tie.Rival })
+                foreach (Tie tie in new[] { Tie.Partner, Tie.BestFriend, Tie.Friend, Tie.Rival })
                 {
                     foreach (PairData p in mine)
                     {
@@ -139,6 +139,7 @@ namespace DupeLife.Ui
             switch (tie)
             {
                 case Tie.Partner: return Text.TiePartner;
+                case Tie.BestFriend: return Text.TieBestFriend;
                 case Tie.Friend: return Text.TieFriend;
                 case Tie.Rival: return Text.TieRival;
                 default: return "";

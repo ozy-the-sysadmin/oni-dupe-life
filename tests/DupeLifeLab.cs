@@ -13,6 +13,8 @@
 //                  from sleeping A (after "sleep") wakes B (a snore, a highlight); a Stinky puff from C reaches B beside
 //                  him and not A in the other bed; an unhappy chat line moves the mood by (1 - 0.75 x compatibility)
 //                  times a happy one. The ladder-bed hook needs a Spaced Out ladder-bed stack and is not run here
+//   ties           best friends: B-C friends at bond 62 become best friends; A-C at 62 stay friends (C has one);
+//                  the best friend detour lies between friend and partner; below 45 B-C are friends again
 //   wake           their schedules back
 //   bio:<i>        select Duplicant i (by name), open the Bio tab, scroll to the social section
 //   status:<i>     select Duplicant i, open the Status tab (effects), scroll down
@@ -76,6 +78,7 @@ namespace OniTests
                         case "sleep": e = Sleep(o, r); break;
                         case "wake": Wake(o); break;
                         case "moments": e = NewMoments(o, r); break;
+                        case "ties": e = Ties(o, r); break;
                         case "bio": e = Bio(int.Parse(p[1]), o, r); break;
                         case "status": e = StatusTab(int.Parse(p[1]), o); break;
                         case "tips":
@@ -421,6 +424,47 @@ namespace OniTests
                 r.Near(Tuning.MoodCap * Tuning.MoodStep, happy, 0.001f, "a happy line moves the mood by the plain step");
                 r.Near(happy * (1f - Tuning.DisagreementCompatibility * p.Compatibility), unhappy, 0.001f, "an unhappy line is weighed by compatibility");
             }
+        }
+
+        private static IEnumerator Ties(StringBuilder o, Report r)
+        {
+            List<MinionIdentity> d = Dupes();
+            if (!r.Require(d.Count >= 3, "three Duplicants")) yield break;
+            MinionIdentity a = d[0], b = d[1], c = d[2];
+            SocialLedger l = SocialLedger.Instance;
+            PairData bc = l.Find(SocialLedger.IdOf(b), SocialLedger.IdOf(c));
+            PairData ac = l.Find(SocialLedger.IdOf(a), SocialLedger.IdOf(c));
+            if (!r.Require(bc != null && ac != null, "B-C and A-C pairs (stage step)")) yield break;
+            Tie acWas = ac.Tie;
+            int log = l.Log.Count;
+
+            bc.Tie = Tie.Friend;
+            SetBond(b, c, 62f, 20f);
+            l.Sim1000ms(1f);
+            r.Equal(Tie.BestFriend, bc.Tie, "friends at bond 62 become best friends");
+            r.Check(l.Log.Skip(log).Any(e => e.Kind == LogKind.BecameBestFriends), "logged: became best friends");
+
+            ac.Tie = Tie.Friend;
+            SetBond(a, c, 62f, 20f);
+            l.Sim1000ms(1f);
+            r.Equal(Tie.Friend, ac.Tie, "C has a best friend already: A stays a friend");
+
+            int pull = 0, push = 0;
+            Affinity.Weigh(Tie.BestFriend, 1f, ref pull, ref push);
+            r.Equal(Tuning.BestFriendDetourCells, pull, "best friend detour (cells)");
+            r.Check(Tuning.FriendDetourCells < pull && pull < Tuning.PartnerDetourCells, "between friend and partner");
+
+            SetBond(b, c, 40f, 10f);
+            l.Sim1000ms(1f);
+            r.Equal(Tie.Friend, bc.Tie, "below 45 best friends are friends again");
+            r.Check(l.Log.Skip(log).Any(e => e.Kind == LogKind.BestFriendsEnded), "logged: no longer best friends");
+            foreach (LogEntry e in l.Log.Skip(log)) o.Append("  log ").Append(e.Describe()).Append('\n');
+
+            SetBond(b, c, 52f, 18f);
+            SetBond(a, c, -55f, -20f);
+            ac.Tie = acWas;
+            l.Sim1000ms(1f);
+            yield return null;
         }
 
         private static void Wake(StringBuilder o)

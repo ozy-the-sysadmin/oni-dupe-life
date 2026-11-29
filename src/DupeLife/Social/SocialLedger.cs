@@ -171,7 +171,7 @@ namespace DupeLife.Social
                 {
                     continue;
                 }
-                if ((p.Tie == Tie.Friend || p.Tie == Tie.Partner) && live.TryGetValue(p.Other(id), out MinionIdentity survivor) && survivor != null)
+                if ((p.Tie == Tie.Friend || p.Tie == Tie.BestFriend || p.Tie == Tie.Partner) && live.TryGetValue(p.Other(id), out MinionIdentity survivor) && survivor != null)
                 {
                     SocialEffects.Add(survivor, p.Tie == Tie.Partner ? SocialEffects.Bereaved : SocialEffects.Grieving);
                     AddLog(LogKind.Grief, survivor.GetProperName(), dead.GetProperName());
@@ -226,10 +226,19 @@ namespace DupeLife.Social
                     break;
                 case Tie.Friend:
                     if (p.Bond < Tuning.FriendHold) now = Tie.None;
-                    else if (p.Bond >= Tuning.PartnerForm && !HasPartner(p.A) && !HasPartner(p.B)) now = Tie.Partner;
+                    else if (p.Bond >= Tuning.PartnerForm && Free(p, Tie.Partner)) now = Tie.Partner;
+                    else if (p.Bond >= Tuning.BestFriendForm && Free(p, Tie.BestFriend)) now = Tie.BestFriend;
+                    break;
+                case Tie.BestFriend:
+                    if (p.Bond < Tuning.BestFriendHold) now = p.Bond >= Tuning.FriendHold ? Tie.Friend : Tie.None;
+                    else if (p.Bond >= Tuning.PartnerForm && Free(p, Tie.Partner)) now = Tie.Partner;
                     break;
                 case Tie.Partner:
-                    if (p.Bond < Tuning.PartnerHold) now = p.Bond >= Tuning.FriendHold ? Tie.Friend : Tie.None;
+                    if (p.Bond < Tuning.PartnerHold)
+                    {
+                        now = p.Bond >= Tuning.BestFriendHold && Free(p, Tie.BestFriend) ? Tie.BestFriend
+                            : p.Bond >= Tuning.FriendHold ? Tie.Friend : Tie.None;
+                    }
                     break;
                 case Tie.Rival:
                     if (p.Bond > Tuning.RivalHold) now = Tie.None;
@@ -245,7 +254,10 @@ namespace DupeLife.Social
             string b = live.TryGetValue(p.B, out MinionIdentity mb) && mb != null ? mb.GetProperName() : "?";
             switch (now)
             {
-                case Tie.Friend: AddLog(old == Tie.Partner ? LogKind.PartnersEnded : LogKind.BecameFriends, a, b); break;
+                case Tie.Friend:
+                    AddLog(old == Tie.Partner ? LogKind.PartnersEnded : old == Tie.BestFriend ? LogKind.BestFriendsEnded : LogKind.BecameFriends, a, b);
+                    break;
+                case Tie.BestFriend: AddLog(old == Tie.Partner ? LogKind.PartnersEnded : LogKind.BecameBestFriends, a, b); break;
                 case Tie.Partner: AddLog(LogKind.BecamePartners, a, b); break;
                 case Tie.Rival: AddLog(LogKind.BecameRivals, a, b); break;
                 case Tie.None:
@@ -254,17 +266,21 @@ namespace DupeLife.Social
             }
         }
 
-        public bool HasPartner(int id)
+        /// <summary>True when <paramref name="id"/> holds <paramref name="tie"/> with anyone.</summary>
+        public bool Has(int id, Tie tie)
         {
             foreach (PairData p in pairs)
             {
-                if (p.Tie == Tie.Partner && p.Involves(id))
+                if (p.Tie == tie && p.Involves(id))
                 {
                     return true;
                 }
             }
             return false;
         }
+
+        /// <summary>Neither of the pair holds <paramref name="tie"/> with anyone (one partner and one best friend each).</summary>
+        private bool Free(PairData p, Tie tie) => !Has(p.A, tie) && !Has(p.B, tie);
 
         public void AddLog(LogKind kind, string a, string b, MomentKind moment = 0)
         {

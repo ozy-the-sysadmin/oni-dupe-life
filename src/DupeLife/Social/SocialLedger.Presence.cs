@@ -155,7 +155,7 @@ namespace DupeLife.Social
                     Tie tie = pair != null ? pair.Tie : Tie.None;
                     if (offDuty)
                     {
-                        company |= tie == Tie.Friend;
+                        company |= tie == Tie.Friend || tie == Tie.BestFriend;
                         partner |= tie == Tie.Partner;
                         friction |= tie == Tie.Rival;
                     }

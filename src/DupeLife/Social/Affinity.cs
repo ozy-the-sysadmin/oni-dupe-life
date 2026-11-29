@@ -321,6 +321,7 @@ namespace DupeLife.Social
             switch (tie)
             {
                 case Tie.Partner: pull = Math.Max(pull, (int)(Tuning.PartnerDetourCells * share)); break;
+                case Tie.BestFriend: pull = Math.Max(pull, (int)(Tuning.BestFriendDetourCells * share)); break;
                 case Tie.Friend: pull = Math.Max(pull, (int)(Tuning.FriendDetourCells * share)); break;
                 case Tie.Rival: push = Math.Max(push, (int)(Tuning.RivalDetourCells * share)); break;
             }

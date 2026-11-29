@@ -18,6 +18,7 @@ namespace DupeLife
 
         // ---- Ties ----
         public static LocString TieFriend = "Friend";
+        public static LocString TieBestFriend = "Best friend";
         public static LocString TiePartner = "Partner";
         public static LocString TieRival = "Rival";
 
@@ -61,6 +62,8 @@ namespace DupeLife
         // ---- Events in the log ----
         public static LocString EventBecameFriends = "{0} and {1} became friends";
         public static LocString EventBecamePartners = "{0} and {1} became partners";
+        public static LocString EventBecameBestFriends = "{0} and {1} became best friends";
+        public static LocString EventBestFriendsEnded = "{0} and {1} are no longer best friends";
         public static LocString EventBecameRivals = "{0} and {1} became rivals";
         public static LocString EventDrifted = "{0} and {1} drifted apart";
         public static LocString EventMadeUp = "{0} and {1} are no longer rivals";

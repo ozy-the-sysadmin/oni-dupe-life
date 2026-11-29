@@ -15,13 +15,13 @@ staticID `DupeLife`, assembly and namespace `DupeLife`, log prefix `[DupeLife]`.
   ladder bed, catching a Stinky Duplicant's smell, celebrating a print day. Chat lines set the mood; a disagreement
   weighs more between incompatible Duplicants. Rare events (a Banshee's wail, a Shocker's zap, a snore through a wall)
   are highlights: a log line and a small memory only.
-- Ties form with hysteresis: friend at +45 (until +30), rival at -45 (until -30), partner (platonic, one each) at +70
-  (until +50).
+- Ties form with hysteresis: friend at +45 (until +30), rival at -45 (until -30), best friend (one each) at +60 (until
+  +45), partner (platonic, one each) at +70 (until +50).
 - Effects: good company with a friend or partner on breaks and meals, friction with a rival, "Slept beside my partner"
   for partners asleep in the same room, missing a partner on another world, grief when a friend or partner dies, a
   print day every 100 cycles.
-- **Affinity at breaks** (prototype): Duplicants walk up to 30 cells farther (partners 50) to relax or eat beside a
-  friend, and up to 30 farther to keep away from a rival (`Social/Affinity.cs`).
+- **Affinity at breaks** (prototype): Duplicants walk up to 30 cells farther (best friends 40, partners 50) to relax or
+  eat beside a friend, and up to 30 farther to keep away from a rival (`Social/Affinity.cs`).
 - The Duplicant's Bio tab has a Relationships section; its "Social log" line opens the colony's ties, recent events and
   coming print days. Nothing pops up during play.
 
