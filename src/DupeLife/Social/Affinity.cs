@@ -23,6 +23,12 @@ namespace DupeLife.Social
     /// Duplicant owns still comes first) is near a seat held by a friend or partner, or the game's seat is near a rival's;
     /// then it takes the seat with the lowest path cost after the same capped adjustment.
     ///
+    /// Pull, strongest tie only: partner <see cref="Tuning.PartnerDetourCells"/>, best friend
+    /// <see cref="Tuning.BestFriendDetourCells"/>, friend <see cref="Tuning.FriendDetourCells"/>; a rival pushes up to
+    /// <see cref="Tuning.RivalDetourCells"/>. A friend counts from the moment they choose, while still walking there (a
+    /// Relax chore is held from its start, a seat is reserved when the meal starts, before the food is fetched), so
+    /// Duplicants converge on the same spot without anyone idling to wait for the other.
+    ///
     /// Who relaxes where is looked up again only after a Relax chore began or ended (its begin and exit callbacks), so a
     /// friend who chose a moment ago is seen at once; each Duplicant's ties are rebuilt only when a tie changes
     /// (<see cref="PairData.TieVersion"/>). Nothing allocates per evaluation.

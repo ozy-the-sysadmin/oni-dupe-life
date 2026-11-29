@@ -16,10 +16,20 @@
 //            - R rival of F1, F1 on B: R from x28 does not take C, beside F1
 //            - B and C off, F1 on E: friend F2 takes A (F is 41 cells farther, beyond the friend cap of 30)
 //            - same, F1 partner of F2: F2 takes F (within the partner cap of 50)
+//            - best friends, F1 on B: F2 takes C
+//            - heading there counts ("wait a little" without waiting): A off, F1 chooses from the start and walks
+//              towards B; A back on while he is still on his way: friend F2 takes C, not A
 //            - ends with F1 and F2 (friends) relaxing side by side on B and C for the screenshot
 //   meals    EatChore.StatesInstance.GetPreferredMessStation for F2 at the start with seats reserved by hand:
 //            none reserved: the game's first seat (T1); friend on T2: T3; friend on T5: T1 (T6 beyond the cap);
-//            partner on T5: T6; rival on T1 (for R): not T1
+//            best friend on T5: T6 (37 cells farther, within the best-friend cap of 40); partner on T5: T6;
+//            rival on T1 (for R): not T1; rival on T5, far from T1: R keeps T1
+//   perf     40 Duplicants (new ones printed into the corridor until there are 40), about 85 ties among them, all
+//            on an all-Recreation schedule for 60 game seconds at speed 3: time and calls of the Relax-chore cost and
+//            the seat choice, then 200 000 direct cost calls (time per call, bytes allocated). Leaves the extra
+//            Duplicants in the colony: run it last and do not save
+//   dine     friends at a table: T1 off, a Field Ration each at the start, F1 and F2 hungry on the relax schedule; F1
+//            eats first (at T2), then F2 sits at T3 beside him; camera on T2 and T3 for the screenshot; T1 back on
 //   view     camera on chairs B and C, close zoom
 //   diag     the corridor's cells (# solid, b building, . oxygen, c carbon dioxide), its buildings and each Duplicant's path cost to every chair
 //   cleanup  ties back to none, schedules back, the test schedules deleted
@@ -70,6 +80,8 @@ namespace OniTests
                         case "view": e = View(); break;
                         case "diag": Diag(o); break;
                         case "cleanup": Cleanup(o); break;
+                        case "perf": e = Perf(o, r); break;
+                        case "dine": e = Dine(o, r); break;
                         default: r.Check(false, "known step " + step); break;
                     }
                 }
@@ -269,7 +281,7 @@ namespace OniTests
             PairData p = l.Find(SocialLedger.IdOf(x), SocialLedger.IdOf(y));
             p.Tie = tie;
             // Keep the bond where the tie holds, so the ledger's own update does not undo it during the test.
-            float bond = tie == Tie.Partner ? 80f : tie == Tie.Friend ? 55f : tie == Tie.Rival ? -55f : 0f;
+            float bond = tie == Tie.Partner ? 80f : tie == Tie.BestFriend ? 65f : tie == Tie.Friend ? 55f : tie == Tie.Rival ? -55f : 0f;
             p.Bond = bond;
             p.Mood = 0f;
             p.Memories.Clear();
@@ -404,6 +416,34 @@ namespace OniTests
             Release(f2);
             Release(f1);
 
+            o.Append("  -- best friends\n");
+            SetTie(f1, f2, Tie.BestFriend);
+            Enable("B", true);
+            Enable("C", true);
+            yield return RunFor(1f);
+            yield return Choose(f1, 21, got, o);
+            r.Equal("B", got[0], "F1 settles on B");
+            yield return Choose(f2, StartX, got, o);
+            r.Equal("C", got[0], "best friend: F2 walks 21 cells farther to sit beside F1");
+            Release(f2);
+            Release(f1);
+
+            o.Append("  -- heading there\n");
+            SetTie(f1, f2, Tie.Friend);
+            Enable("A", false);
+            yield return RunFor(1f);
+            yield return Choose(f1, StartX, got, o);
+            r.Equal("B", got[0], "with A off, F1 heads from the start to B");
+            int f1x = Grid.PosToXY(f1.transform.position).x - labX;
+            Enable("A", true);
+            yield return Choose(f2, StartX, got, o);
+            int f1xNow = Grid.PosToXY(f1.transform.position).x - labX;
+            o.Append("  F1 at x").Append(f1x).Append(" then x").Append(f1xNow).Append(" while F2 chose\n");
+            r.Check(f1xNow < 20 && RelaxTarget(f1) == objs["B"], "F1 still on his way to B when F2 chooses", "x" + f1xNow + " " + Doing(f1));
+            r.Equal("C", got[0], "friend heading to B: F2 takes C, not A");
+            Release(f2);
+            Release(f1);
+
             o.Append("  -- side by side\n");
             SetTie(f1, f2, Tie.Friend);
             Enable("B", true);
@@ -452,6 +492,8 @@ namespace OniTests
             ClearSeats();
             Res("T5").Reserve(f1.gameObject);
             r.Equal("T1", Pick(f2), "friend on T5: T6 is beyond the cap, F2 keeps T1");
+            SetTie(f1, f2, Tie.BestFriend);
+            r.Equal("T6", Pick(f2), "best friend on T5: F2 takes T6 (within 40 cells)");
             SetTie(f1, f2, Tie.Partner);
             r.Equal("T6", Pick(f2), "partner on T5: F2 takes T6");
             ClearSeats();
@@ -461,7 +503,178 @@ namespace OniTests
             string got = Pick(rival);
             r.Check(got != "T1" && got != "none", "rival on T1: R takes another seat", got);
             ClearSeats();
+            Res("T5").Reserve(f1.gameObject);
+            r.Equal("T1", Pick(rival), "rival on T5, far away: R keeps T1");
+            ClearSeats();
             SetTie(f1, rival, Tie.None);
+        }
+
+        private static string SeatOf(MinionIdentity m)
+        {
+            foreach (string t in TableNames)
+                if (objs[t].GetComponent<Reservable>().ReservedBy == m.gameObject) return t;
+            return "none";
+        }
+
+        private static IEnumerator Dine(StringBuilder o, Report r)
+        {
+            if (!r.Require(f1 != null && f2 != null && objs.Count > 0, "lab and Duplicants found (setup)")) yield break;
+            foreach (MinionIdentity m in new[] { f1, f2, rival }) Release(m);
+            ClearTies();
+            SetTie(f1, f2, Tie.Friend);
+            foreach (string c in ChairNames) Enable(c, false);
+            Enable("T1", false);
+            foreach (string t in TableNames) objs[t].GetComponent<Reservable>().ClearReservation();
+            Spawn("FieldRation", L(StartX, 1));
+            Spawn("FieldRation", L(StartX + 1, 1));
+            FreshAir();
+            yield return RunFor(1f);
+            bool[] ok = new bool[1];
+            foreach (MinionIdentity m in new[] { f1, f2 })
+            {
+                Teleport(m, StartX);
+                FillDupe(m);
+                AmountInstance kcal = m.GetAmounts().Get(Db.Get().Amounts.Calories);
+                kcal.SetValue(kcal.GetMax() * 0.3f);
+                SetSchedule(m, true);
+                yield return RunUntil(() => SeatOf(m) != "none", 60f, ok);
+                o.Append("  ").Append(Name(m)).Append(" reserved ").Append(SeatOf(m)).Append(" (").Append(Doing(m)).Append(")\n");
+            }
+            r.Equal("T2", SeatOf(f1), "F1 takes T2 (T1 off)");
+            r.Equal("T3", SeatOf(f2), "friend: F2 takes T3 beside F1");
+            bool AtTable(MinionIdentity m, string t) => Working(m) && Math.Abs(Grid.PosToXY(m.transform.position).x - labX - TableX[Array.IndexOf(TableNames, t)]) <= 1;
+            yield return RunUntil(() => AtTable(f1, "T2") && AtTable(f2, "T3"), 90f, ok);
+            r.Check(ok[0], "both eating at their tables", Doing(f1) + " / " + Doing(f2));
+            yield return RunFor(2f);
+            Vector3 c0 = Grid.CellToPosCCC(L(31, 2), Grid.SceneLayer.Move);
+            Kit.Deselect();
+            CameraController.Instance.SnapTo(new Vector3(c0.x + 0.5f, c0.y, CameraController.Instance.transform.position.z), 4f);
+            yield return Kit.RealSeconds(1f);
+            Kit.Pause();
+            Enable("T1", true);
+            foreach (string c in ChairNames) Enable(c, true);
+        }
+
+        // ---- Performance ----
+
+        private static long relaxTicks, relaxCalls, seatTicks, seatCalls;
+        [ThreadStatic] private static long startTicks;
+
+        private static void TimeStart() => startTicks = System.Diagnostics.Stopwatch.GetTimestamp();
+
+        private static void RelaxEnd() { relaxTicks += System.Diagnostics.Stopwatch.GetTimestamp() - startTicks; relaxCalls++; }
+
+        private static void SeatEnd() { seatTicks += System.Diagnostics.Stopwatch.GetTimestamp() - startTicks; seatCalls++; }
+
+        private static double Ms(long ticks) => ticks * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+
+        private static IEnumerator Perf(StringBuilder o, Report r)
+        {
+            if (!r.Require(f1 != null && objs.Count > 0, "lab found (setup)")) yield break;
+            int printed = 0;
+            while (Kit.Dupes().Count < 40 && printed < 40)
+            {
+                MinionStartingStats stats = new MinionStartingStats(GameTags.Minions.Models.Standard, false);
+                stats.Deliver(Grid.CellToPosCBC(L(StartX + 2 + printed, 1), Grid.SceneLayer.Move));
+                printed++;
+            }
+            yield return RunFor(1f);
+            List<MinionIdentity> all = Kit.Dupes().Where(m => m.GetMyWorldId() == f1.GetMyWorldId()).OrderBy(m => m.GetProperName()).ToList();
+            o.Append("  printed ").Append(printed).Append(", ").Append(all.Count).Append(" Duplicants on this world\n");
+            if (!r.Require(all.Count >= 40, "40 Duplicants on the lab's world", all.Count.ToString())) yield break;
+            all = all.Take(40).ToList();
+            int ties = 0;
+            for (int i = 0; i < all.Count; i++)
+            {
+                MinionIdentity m = all[i];
+                if (i % 2 == 0) { SetTie(m, all[i + 1], Tie.Partner); ties++; }
+                SetTie(m, all[(i + 2) % all.Count], Tie.Friend); ties++;
+                if (i % 4 == 0) { SetTie(m, all[(i + 5) % all.Count], Tie.BestFriend); ties++; }
+                if (i % 3 == 0) { SetTie(m, all[(i + 7) % all.Count], Tie.Rival); ties++; }
+            }
+            o.Append("  ").Append(ties).Append(" ties set\n");
+            int x = StartX;
+            foreach (MinionIdentity m in all)
+            {
+                FillDupe(m);
+                SetSchedule(m, true);
+                Teleport(m, x);
+                x = x >= LabW - 4 ? StartX : x + 1;
+            }
+            foreach (string c in ChairNames) Enable(c, true);
+
+            HarmonyLib.Harmony harmony = new HarmonyLib.Harmony("DupeLife.AffinityPerf");
+            HarmonyLib.HarmonyMethod start = new HarmonyLib.HarmonyMethod(typeof(AffinityTest), nameof(TimeStart));
+            System.Reflection.MethodInfo relaxCost = HarmonyLib.AccessTools.Method(typeof(Affinity), "RelaxCost");
+            System.Reflection.MethodInfo seat = HarmonyLib.AccessTools.Method(typeof(Affinity), "GetPreferredMessStation_Postfix");
+            relaxTicks = relaxCalls = seatTicks = seatCalls = 0;
+            float frames = 0f, realStart = Time.realtimeSinceStartup;
+            try
+            {
+                harmony.Patch(relaxCost, prefix: start, postfix: new HarmonyLib.HarmonyMethod(typeof(AffinityTest), nameof(RelaxEnd)));
+                harmony.Patch(seat, prefix: start, postfix: new HarmonyLib.HarmonyMethod(typeof(AffinityTest), nameof(SeatEnd)));
+                int frame0 = Time.frameCount;
+                float game0 = GameClock.Instance.GetTime();
+                yield return RunFor(60f, 3, FreshAir);
+                frames = Time.frameCount - frame0;
+                float gameSec = GameClock.Instance.GetTime() - game0;
+                float realSec = Time.realtimeSinceStartup - realStart;
+                int relaxing = all.Count(m => RelaxTarget(m) != null);
+                o.Append("  ").Append(K(gameSec)).Append(" game s in ").Append(K(realSec)).Append(" real s, ").Append(frames).Append(" frames; ")
+                    .Append(relaxing).Append(" relaxing at the end\n");
+                o.Append("  Relax-chore cost: ").Append(relaxCalls).Append(" calls, ").Append(Ms(relaxTicks).ToString("0.###")).Append(" ms total, ")
+                    .Append((Ms(relaxTicks) * 1000.0 / Math.Max(1, relaxCalls)).ToString("0.###")).Append(" us a call, ")
+                    .Append((Ms(relaxTicks) / Math.Max(1f, frames)).ToString("0.####")).Append(" ms a frame, ")
+                    .Append((Ms(relaxTicks) / Math.Max(0.001f, gameSec)).ToString("0.###")).Append(" ms a game second\n");
+                o.Append("  Seat choice: ").Append(seatCalls).Append(" calls, ").Append(Ms(seatTicks).ToString("0.###")).Append(" ms total\n");
+                r.Check(relaxCalls > 0, "the Relax-chore cost ran", relaxCalls.ToString());
+                r.Check(Ms(relaxTicks) / Math.Max(1f, frames) < 0.1, "the Relax-chore cost stays under 0.1 ms a frame",
+                    (Ms(relaxTicks) / Math.Max(1f, frames)).ToString("0.####"));
+            }
+            finally
+            {
+                harmony.UnpatchAll("DupeLife.AffinityPerf");
+            }
+
+            // Direct calls: every Duplicant against every chair's Relax chore.
+            HashSet<GameObject> chairs = new HashSet<GameObject>(ChairNames.Select(c => objs[c]));
+            List<Chore> chores = new List<Chore>();
+            foreach (ChoreProvider provider in chairs.Select(c => c.GetComponent<ChoreProvider>()).Append(GlobalChoreProvider.Instance))
+            {
+                if (provider == null) continue;
+                foreach (List<Chore> list in provider.choreWorldMap.Values)
+                    foreach (Chore ch in list)
+                        if (ch != null && ch.choreType == Db.Get().ChoreTypes.Relax && chairs.Contains(ch.gameObject) && !chores.Contains(ch)) chores.Add(ch);
+            }
+            if (!r.Require(chores.Count > 0, "the chairs' Relax chores")) yield break;
+            Chore.Precondition.Context[] contexts = new Chore.Precondition.Context[all.Count * chores.Count];
+            int n = 0;
+            foreach (MinionIdentity m in all)
+                foreach (Chore ch in chores)
+                    contexts[n++] = new Chore.Precondition.Context(ch, m.GetComponent<ChoreConsumer>().consumerState, false);
+            const int Calls = 200000;
+            for (int i = 0; i < 1000; i++) Affinity.RelaxCost(ref contexts[i % n], null);
+            // Bytes allocated by this thread only (Mono has the counter; the .NET Framework reference assembly does not show it).
+            System.Reflection.MethodInfo threadBytes = typeof(GC).GetMethod("GetAllocatedBytesForCurrentThread", Type.EmptyTypes);
+            long Allocated() => threadBytes != null ? (long)threadBytes.Invoke(null, null) : GC.GetTotalMemory(false);
+            long mem0 = Allocated();
+            int gc0 = GC.CollectionCount(0);
+            System.Diagnostics.Stopwatch sw = System.Diagnostics.Stopwatch.StartNew();
+            for (int i = 0; i < Calls; i++) Affinity.RelaxCost(ref contexts[i % n], null);
+            sw.Stop();
+            long mem1 = Allocated();
+            int gcs = GC.CollectionCount(0) - gc0;
+            // The counter call itself allocates a little (boxing the result): measured with no work between.
+            long baseline = Allocated();
+            baseline = Allocated() - baseline;
+            long bytes = mem1 - mem0 - baseline;
+            double us = sw.Elapsed.TotalMilliseconds * 1000.0 / Calls;
+            o.Append("  direct: ").Append(Calls).Append(" calls over ").Append(n).Append(" Duplicant-chair pairs, ")
+                .Append(us.ToString("0.###")).Append(" us a call, ").Append(bytes).Append(" bytes allocated (")
+                .Append(threadBytes != null ? "this thread" : "whole heap").Append("), ").Append(gcs).Append(" collections\n");
+            r.Check(us < 20.0, "a cost call takes under 20 us", us.ToString("0.###"));
+            r.Check(bytes < 8192, "the cost calls allocate nothing (under 8 KB over 200 000 calls: Mono counts in thread-local blocks of about 4 KB, and the smallest object is 16 bytes)", bytes + " bytes");
+            foreach (MinionIdentity m in all) Release(m);
         }
 
         private static void Diag(StringBuilder o)
