@@ -79,6 +79,33 @@ namespace DupeLife.Life
         {
             Patching.Apply(harmony, AccessTools.Method(typeof(BaseMinionConfig), nameof(BaseMinionConfig.BaseMinion)), "BaseMinionConfig.BaseMinion",
                 typeof(LifeHooks), postfix: nameof(BaseMinion_Postfix));
+            // A Duplicant moved into storage (a base-game rocket, a drop pod, a tourist module) and back is copied part by
+            // part onto a new object; the record goes with it, on or off.
+            Patching.Apply(harmony, AccessTools.Method(typeof(StoredMinionConfig), nameof(StoredMinionConfig.CreatePrefab)),
+                "StoredMinionConfig.CreatePrefab", typeof(LifeHooks), postfix: nameof(StoredMinion_Postfix));
+            Patching.Apply(harmony, AccessTools.Method(typeof(MinionStorage), "CopyMinion", new[] { typeof(MinionIdentity), typeof(StoredMinionIdentity) }),
+                "MinionStorage.CopyMinion(store)", typeof(LifeHooks), postfix: nameof(CopyMinionStore_Postfix));
+            Patching.Apply(harmony, AccessTools.Method(typeof(MinionStorage), "CopyMinion", new[] { typeof(StoredMinionIdentity), typeof(MinionIdentity) }),
+                "MinionStorage.CopyMinion(restore)", typeof(LifeHooks), postfix: nameof(CopyMinionRestore_Postfix));
+        }
+
+        private static void CopyMinionStore_Postfix(MinionIdentity src_id, StoredMinionIdentity dest_id) => CopyRecord(src_id, dest_id);
+
+        private static void CopyMinionRestore_Postfix(StoredMinionIdentity src_id, MinionIdentity dest_id) => CopyRecord(src_id, dest_id);
+
+        private static void CopyRecord(Component from, Component to)
+        {
+            try
+            {
+                if (from != null && to != null && from.TryGetComponent(out LifeRecord record))
+                {
+                    to.gameObject.AddOrGet<LifeRecord>().CopyFrom(record);
+                }
+            }
+            catch (Exception e)
+            {
+                Log.WarnOnce("Life.CopyMinion", e);
+            }
         }
 
         public static void Install(Harmony harmony)
@@ -108,17 +135,21 @@ namespace DupeLife.Life
                 "RanchStation.RanchCreature", typeof(LifeHooks), prefix: nameof(RanchCreature_Prefix));
         }
 
-        private static void BaseMinion_Postfix(GameObject __result)
+        private static void BaseMinion_Postfix(GameObject __result) => AddRecord(__result);
+
+        private static void StoredMinion_Postfix(GameObject __result) => AddRecord(__result);
+
+        private static void AddRecord(GameObject prefab)
         {
             try
             {
                 if (LifeRecord.Running)
                 {
-                    __result.AddOrGet<LifeRecord>();
+                    prefab.AddOrGet<LifeRecord>();
                 }
                 else
                 {
-                    KeptComponents.Keep<LifeRecord>(__result);
+                    KeptComponents.Keep<LifeRecord>(prefab);
                 }
             }
             catch (Exception e)

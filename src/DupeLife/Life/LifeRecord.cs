@@ -101,7 +101,8 @@ namespace DupeLife.Life
             pastimes ??= new List<Tally>();
             meals.RemoveAll(t => t == null || string.IsNullOrEmpty(t.Id));
             pastimes.RemoveAll(t => t == null || string.IsNullOrEmpty(t.Id));
-            if (!Running)
+            // A record on a stored Duplicant (StoredMinionIdentity) only holds the data until the Duplicant comes back.
+            if (!Running || !TryGetComponent(out MinionIdentity _))
             {
                 return;
             }
@@ -444,6 +445,38 @@ namespace DupeLife.Life
             lastSleepAt = SocialLedger.Now;
         }
 
+        /// <summary>
+        /// Takes over everything another record saves. The game moves a Duplicant into storage (rocket, drop pod) and back
+        /// by copying its parts onto a new object (<c>MinionStorage.CopyMinion</c>) and destroying the old one.
+        /// </summary>
+        public void CopyFrom(LifeRecord other)
+        {
+            day = other.day;
+            today = Copy(other.today);
+            todayWith = Copy(other.todayWith);
+            history = Copy(other.history);
+            fulfilment = other.fulfilment;
+            badDays = Copy(other.badDays);
+            meals = Tally.CopyAll(other.meals);
+            pastimes = Tally.CopyAll(other.pastimes);
+            lastMeal = other.lastMeal;
+            lastMealAt = other.lastMealAt;
+            lastBed = other.lastBed;
+            lastSleepAt = other.lastSleepAt;
+            lastToilet = other.lastToilet;
+            lastToiletAt = other.lastToiletAt;
+            lastFun = other.lastFun;
+            lastFunAt = other.lastFunAt;
+            sleepDisturbed = other.sleepDisturbed;
+            washPending = other.washPending;
+            litWork = other.litWork;
+            darkWork = other.darkWork;
+            social = other.social;
+            lowDays = other.lowDays;
+        }
+
+        private static List<T> Copy<T>(List<T> from) => from == null ? new List<T>() : new List<T>(from);
+
         /// <summary>Tests: a fresh record (the day keeps its number).</summary>
         public void ResetForTest()
         {
@@ -467,5 +500,18 @@ namespace DupeLife.Life
     {
         [Serialize] public string Id;
         [Serialize] public int Count;
+
+        public static List<Tally> CopyAll(List<Tally> from)
+        {
+            List<Tally> copy = new List<Tally>();
+            foreach (Tally t in from ?? copy)
+            {
+                if (t != null)
+                {
+                    copy.Add(new Tally { Id = t.Id, Count = t.Count });
+                }
+            }
+            return copy;
+        }
     }
 }
