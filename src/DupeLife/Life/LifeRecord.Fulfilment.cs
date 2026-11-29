@@ -8,10 +8,10 @@ using UnityEngine;
 namespace DupeLife.Life
 {
     /// <summary>
-    /// Fulfilment as six tracks (<see cref="LifeTrack"/>), each 0 to 100. A Duplicant follows two, picked from their
-    /// interests and what they actually do (<see cref="Score"/>), first when Fulfilment meets the record and then only
-    /// at a review every <see cref="ReviewCycles"/> cycles, where an outside track must beat the weaker one by
-    /// <see cref="ReplaceMargin"/>. At each day end a good event feeds only its own track, a like feeds both a little,
+    /// Fulfilment as six tracks (<see cref="LifeTrack"/>), each 0 to 100. A Duplicant follows two: one led by work and
+    /// one led by lifestyle (<see cref="TrackPicker"/>), picked when Fulfilment first meets the record and then only at a
+    /// review every <see cref="ReviewCycles"/> cycles, where a new track must beat the one it replaces by
+    /// <see cref="ReplaceMargin"/>. Records picked by the first rule are picked again once. At each day end a good event feeds only its own track, a like feeds both a little,
     /// a bad event takes half its value off both (the pet peeve counts double), and a track nothing fed loses
     /// <see cref="DecayPerIdleDay"/>; a track moves at most <see cref="LifeRecord.DailyCap"/> a day.
     /// At 33, 66 and 100 a track offers one perk card of three from its list (<see cref="LifePerks"/>). The card chosen
@@ -37,17 +37,16 @@ namespace DupeLife.Life
         /// <summary>Share of a bad event's value taken off each followed track.</summary>
         public const float BadShare = 0.5f;
         public const int ReviewCycles = 25;
-        /// <summary>Track score of each interest (skill-group aptitude) that points to the track.</summary>
-        public const float InterestWeight = 8f;
-        /// <summary>Track score per point of daily activity (0 to 3), so a track fed to the cap every day scores 12: as much as an interest and the margin, so what a Duplicant really does can replace a lone interest.</summary>
-        public const float ActivityWeight = 4f;
+        /// <summary>Track score per point of daily activity (0 to 3).</summary>
+        public const float ActivityWeight = TrackPicker.ActivityWeight;
         /// <summary>Activity is an average of the daily good points over about this many days.</summary>
         public const float ActivityDays = 25f;
         /// <summary>At a review an outside track replaces the weaker followed one only when it scores this much more.</summary>
         public const float ReplaceMargin = 4f;
-        private const int TracksVersion = 1;
+        /// <summary>1: the first rule (two best scores); 2: one work track and one lifestyle track.</summary>
+        private const int TracksVersion = 2;
 
-        /// <summary>0: a record from before the tracks (or a fresh one); 1: tracks assigned.</summary>
+        /// <summary>0: a record from before the tracks (or a fresh one); otherwise the rule its tracks were picked by.</summary>
         [Serialize] private int tracksVersion;
         [Serialize] private List<TrackState> tracks = new List<TrackState>();
         [Serialize] private int trackA = -1;
@@ -219,7 +218,7 @@ namespace DupeLife.Life
             {
                 return;
             }
-            bool fromMeter = tracksVersion < TracksVersion;
+            bool fromMeter = tracksVersion == 0;
             tracksVersion = TracksVersion;
             if (fromMeter)
             {
@@ -282,99 +281,108 @@ namespace DupeLife.Life
             }
         }
 
-        /// <summary>Follows the two best-scoring tracks.</summary>
-        private void AssignTracks()
+        /// <summary>What the tracks are picked from, for this Duplicant now.</summary>
+        public TrackProfile Profile()
         {
-            int first = -1, second = -1;
-            for (int t = 0; t < LifeTracks.Count; t++)
+            TrackProfile p = new TrackProfile { Id = SocialLedger.IdOf(this) };
+            if (TryGetComponent(out MinionResume resume) && resume.AptitudeBySkillGroup != null)
             {
-                if (first < 0 || Better(t, first))
+                foreach (Database.SkillGroup g in Db.Get().SkillGroups.resources)
                 {
-                    second = first;
-                    first = t;
-                }
-                else if (second < 0 || Better(t, second))
-                {
-                    second = t;
+                    if (resume.AptitudeBySkillGroup.TryGetValue(g.IdHash, out float aptitude) && aptitude > 0f)
+                    {
+                        p.AddInterest(g.Id);
+                    }
                 }
             }
-            trackA = first;
-            trackB = second;
+            if (TryGetComponent(out Traits traits))
+            {
+                foreach (Trait t in traits.TraitList)
+                {
+                    p.AddTrait(t.Id);
+                }
+            }
+            int others = 0;
+            foreach (LifeRecord r in live)
+            {
+                if (r != null && r.tracks.Count == LifeTracks.Count)
+                {
+                    others++;
+                    for (int t = 0; t < LifeTracks.Count; t++)
+                    {
+                        p.ColonyActivity[t] += r.tracks[t].Activity;
+                    }
+                }
+            }
+            for (int t = 0; t < LifeTracks.Count; t++)
+            {
+                p.Activity[t] = t < tracks.Count ? tracks[t].Activity : 0f;
+                p.ColonyActivity[t] = others > 0 ? p.ColonyActivity[t] / others : p.Activity[t];
+            }
+            return p;
         }
 
-        /// <summary>
-        /// How well a track fits this Duplicant: <see cref="InterestWeight"/> per interest pointing to it, plus its recent
-        /// activity times <see cref="ActivityWeight"/>.
-        /// </summary>
+        /// <summary>Follows a work track (A) and a lifestyle track (B) by <see cref="TrackPicker"/>; a track dropped here stops its perks and cards.</summary>
+        private void AssignTracks()
+        {
+            int oldA = trackA, oldB = trackB;
+            TrackPicker.Pick(Profile(), out LifeTrack work, out LifeTrack lifestyle);
+            trackA = (int)work;
+            trackB = (int)lifestyle;
+            Drop(oldA);
+            Drop(oldB);
+        }
+
+        private void Drop(int t)
+        {
+            if (t >= 0 && t < tracks.Count && t != trackA && t != trackB)
+            {
+                tracks[t].Held = 0;
+                pending.RemoveAll(c => c.Track == t);
+            }
+        }
+
+        /// <summary>The track's score in its role here: work for track A, lifestyle for B, the better of the two otherwise.</summary>
         public float Score(LifeTrack t)
         {
             if (!LifeTracks.Valid(t))
             {
                 return 0f;
             }
-            float score = (int)t < tracks.Count ? tracks[(int)t].Activity * ActivityWeight : 0f;
-            if (TryGetComponent(out MinionResume resume) && resume.AptitudeBySkillGroup != null)
+            TrackProfile p = Profile();
+            if ((int)t == trackA)
             {
-                foreach (Database.SkillGroup g in Db.Get().SkillGroups.resources)
-                {
-                    if (LifeTracks.OfSkillGroup(g.Id) == t && resume.AptitudeBySkillGroup.TryGetValue(g.IdHash, out float aptitude) && aptitude > 0f)
-                    {
-                        score += InterestWeight;
-                    }
-                }
+                return TrackPicker.WorkScore(p, t);
             }
-            return score;
-        }
-
-        /// <summary>Higher score first; a tie goes by a fixed shuffle of the tracks for each Duplicant, so it never flips.</summary>
-        private bool Better(int a, int b)
-        {
-            float sa = Score((LifeTrack)a), sb = Score((LifeTrack)b);
-            if (!Mathf.Approximately(sa, sb))
+            if ((int)t == trackB)
             {
-                return sa > sb;
+                return TrackPicker.LifestyleScore(p, t);
             }
-            return TieBreak(a) > TieBreak(b);
-        }
-
-        private uint TieBreak(int t)
-        {
-            uint h = (uint)SocialLedger.IdOf(this) * 2654435761u;
-            h ^= (uint)(t + 1) * 40503u;
-            h ^= h >> 13;
-            return h * 2246822519u;
+            return Mathf.Max(System.Array.IndexOf(TrackPicker.WorkTracks, t) >= 0 ? TrackPicker.WorkScore(p, t) : float.MinValue,
+                System.Array.IndexOf(TrackPicker.LifestyleTracks, t) >= 0 ? TrackPicker.LifestyleScore(p, t) : float.MinValue);
         }
 
         /// <summary>
-        /// The review every <see cref="ReviewCycles"/> cycles: the best outside track replaces the weaker followed one when
-        /// it scores <see cref="ReplaceMargin"/> more. The dropped track keeps its value and chosen perks for later; its
-        /// perks stop and its waiting cards go.
+        /// The review every <see cref="ReviewCycles"/> cycles: the best work track replaces track A, and the best lifestyle
+        /// track replaces B, only when it scores <see cref="ReplaceMargin"/> more in that role. A dropped track keeps its
+        /// value and chosen perks for later; its perks stop and its waiting cards go.
         /// </summary>
         private void Review()
         {
             nextReview = SocialLedger.Cycle + ReviewCycles;
-            int weak = Better(trackA, trackB) ? trackB : trackA;
-            int best = -1;
-            for (int t = 0; t < LifeTracks.Count; t++)
+            TrackProfile p = Profile();
+            LifeTrack a = (LifeTrack)trackA, b = (LifeTrack)trackB;
+            LifeTrack work = TrackPicker.BestWork(p, b);
+            if (work != a && TrackPicker.WorkScore(p, work) >= TrackPicker.WorkScore(p, a) + ReplaceMargin)
             {
-                if (t != trackA && t != trackB && (best < 0 || Better(t, best)))
-                {
-                    best = t;
-                }
+                trackA = (int)work;
+                Drop((int)a);
             }
-            if (best < 0 || Score((LifeTrack)best) < Score((LifeTrack)weak) + ReplaceMargin)
+            LifeTrack lifestyle = TrackPicker.BestLifestyle(p, (LifeTrack)trackA);
+            if (lifestyle != b && TrackPicker.LifestyleScore(p, lifestyle) >= TrackPicker.LifestyleScore(p, b) + ReplaceMargin)
             {
-                return;
-            }
-            tracks[weak].Held = 0;
-            pending.RemoveAll(c => c.Track == weak);
-            if (weak == trackA)
-            {
-                trackA = best;
-            }
-            else
-            {
-                trackB = best;
+                trackB = (int)lifestyle;
+                Drop((int)b);
             }
         }
 
@@ -731,6 +739,16 @@ namespace DupeLife.Life
         {
             EnsureTracks();
             tracks[(int)t].Activity = activity;
+        }
+
+        /// <summary>Tests: makes the record one picked by the first rule (these two tracks) and lets it be picked again.</summary>
+        public void RepickForTest(LifeTrack a, LifeTrack b)
+        {
+            EnsureTracks();
+            tracksVersion = 1;
+            trackA = (int)a;
+            trackB = (int)b;
+            EnsureTracks();
         }
 
         /// <summary>Tests: runs the review now, as if its cycle had come.</summary>

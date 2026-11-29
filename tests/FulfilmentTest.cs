@@ -1,6 +1,6 @@
 // Fulfilment as tracks, run with the toolbox's harness from the repository root (the oniprobe MCP tools, or
 // <toolbox>\harness\oniprobe.ps1):
-//   test tests\FulfilmentTest.cs  arg "check;assign;feed;decay;perks;thriving;learning;joy;stings;migrate;nomorale"
+//   test tests\FulfilmentTest.cs  arg "check;assign;spread;repick;feed;decay;perks;thriving;learning;joy;stings;migrate;nomorale"
 // then, to check the rewards stop with the option off and come back:
 //   arg "prepare;save:Fulfil_On"; KeepOffTest "write:off"; restart; TestLab.Load Fulfil_On; arg "off;nomorale";
 //   KeepOffTest "write:on"; restart; TestLab.Load Fulfil_On; arg "back;nomorale;cleanup"
@@ -9,9 +9,12 @@
 // Steps (';'-separated):
 //   check      Thriving, the skill-experience attribute and 30 perks (5 per track) registered, none saved by the game;
 //              every Duplicant carries the attribute and follows two different tracks; "I choose" by default
-//   assign     the two followed tracks are the two best scores (8 per interest + 4 per daily activity point); a fresh record picks the
-//              same two again; days of other events change nothing before the review; at the review an outside track
-//              less than 4 points ahead is not taken, one 4 points ahead replaces the weaker track, whose perks stop
+//   assign     track A is the best work track, B the best lifestyle track, never the same; a fresh record picks the
+//              same two; days of other events change nothing before the review; at the review a work track less than 4
+//              ahead of A is not taken, one 4 ahead replaces A (B stays) and the dropped track's perks stop
+//   spread     five colonies of 30 (one per personality, rolled by the game's generator): each track followed by 3 to
+//              15 in every colony and by 20 to 40 % over all five
+//   repick     a record picked by the first rule is picked again once by the new one, its values kept
 //   feed       a good event feeds only its own followed track; an unfollowed track's event moves no value; a bad event
 //              takes half off both; a like feeds both by half; the pet peeve counts double; a day moves at most +3
 //   decay      ten days that feed neither track: both fall by 10
@@ -67,6 +70,8 @@ namespace OniTests
                     {
                         case "check": Check(o, r); break;
                         case "assign": Assign(m, rec, o, r); break;
+                        case "spread": Spread(o, r); break;
+                        case "repick": Repick(rec, o, r); break;
                         case "feed": Feed(rec, o, r); break;
                         case "decay": Decay(rec, r); break;
                         case "perks": Perks(m, rec, o, r); break;
@@ -147,45 +152,99 @@ namespace OniTests
         {
             rec.ResetForTest();
             LifeTrack a = rec.TrackA, b = rec.TrackB;
-            o.Append("  scores: ").Append(Scores(rec)).Append(" -> ").Append(a).Append(" + ").Append(b).Append('\n');
-            float weakest = Mathf.Min(rec.Score(a), rec.Score(b));
-            r.Check(AllTracks.Where(t => t != a && t != b).All(t => rec.Score(t) <= weakest), "the two followed tracks score highest");
-            MinionResume resume = m.GetComponent<MinionResume>();
-            foreach (Database.SkillGroup g in Db.Get().SkillGroups.resources)
-            {
-                if (resume.AptitudeBySkillGroup.TryGetValue(g.IdHash, out float apt) && apt > 0f)
-                {
-                    o.Append("  interest: ").Append(g.Id).Append('\n');
-                }
-            }
+            TrackProfile p = rec.Profile();
+            o.Append("  work: ").Append(string.Join(", ", TrackPicker.WorkTracks.Select(t => t + " " + K(TrackPicker.WorkScore(p, t))).ToArray()))
+                .Append("; lifestyle: ").Append(string.Join(", ", TrackPicker.LifestyleTracks.Select(t => t + " " + K(TrackPicker.LifestyleScore(p, t))).ToArray()))
+                .Append(" -> ").Append(a).Append(" + ").Append(b).Append('\n');
+            o.Append("  traits: ").Append(string.Join(", ", p.Traits.ToArray())).Append('\n');
+            r.Check(TrackPicker.WorkTracks.Contains(a) && a == TrackPicker.BestWork(p, LifeTrack.None), "track A is the best work track");
+            r.Check(TrackPicker.LifestyleTracks.Contains(b) && b == TrackPicker.BestLifestyle(p, a), "track B is the best lifestyle track");
+            r.Check(a != b, "never the same track twice");
             rec.ResetForTest();
             r.Check(rec.TrackA == a && rec.TrackB == b, "a fresh record picks the same two (no randomness)");
 
             // Days fed only by an outside track change nothing before the review.
-            LifeTrack outside = AllTracks.First(t => t != a && t != b && t != LifeTrack.Company);
+            LifeTrack outside = TrackPicker.WorkTracks.Where(t => t != a && t != b).OrderBy(t => TrackPicker.LifestyleTracks.Contains(t) ? 1 : 0).First();
             LifeEvent outsideEvent = Enumerable.Range(0, LifeEvents.Count).Select(k => (LifeEvent)k).First(e => LifeEvents.TrackOf(e) == outside);
             for (int i = 0; i < 10; i++) Day(rec, outsideEvent);
             r.Check(rec.TrackA == a && rec.TrackB == b, "ten days of " + outsideEvent + " (" + outside + ") change nothing before the review");
             r.Check(rec.NextReview > GameClock.Instance.GetCycle(), "the review is still to come");
 
-            // The review: less than 4 ahead of the weaker track is not enough; 4 ahead replaces it.
-            LifeTrack weak = rec.Score(a) <= rec.Score(b) ? a : b;
-            rec.SetTrackForTest(weak, 40f);
+            // The review: a work track less than 4 ahead of track A is not taken; 4 ahead replaces it.
+            rec.SetTrackForTest(a, 40f);
             rec.SetActivityForTest(outside, 0f);
-            float need = rec.Score(weak) + LifeRecord.ReplaceMargin - rec.Score(outside);
-            if (r.Require(need > 0.5f, "the outside track starts below the margin", K(need)))
+            p = rec.Profile();
+            float need = TrackPicker.WorkScore(p, a) + LifeRecord.ReplaceMargin - TrackPicker.WorkScore(p, outside);
+            rec.SetActivityForTest(outside, Mathf.Max(0f, need - 0.5f) / LifeRecord.ActivityWeight);
+            rec.ReviewForTest();
+            r.Check(rec.Follows(a) && !rec.Follows(outside), "a work track 3.5 ahead is not taken", "need " + K(need));
+            rec.SetActivityForTest(outside, (need + 0.5f) / LifeRecord.ActivityWeight);
+            rec.ReviewForTest();
+            o.Append("  after review: ").Append(rec.TrackA).Append(" + ").Append(rec.TrackB).Append('\n');
+            r.Check(rec.TrackA == outside && rec.TrackB == b, "one 4.5 ahead replaces track A; the lifestyle track stays");
+            r.Check(!rec.HoldsPerk(a, 0), "the dropped track holds no perk");
+            r.Near(40f, rec.TrackValue(a), 0.001f, "the dropped track keeps its value");
+            rec.ResetForTest();
+        }
+
+        /// <summary>
+        /// Colonies of 30 Duplicants, one per personality (as the game prints them, each with its own joy and stress
+        /// reaction), interests and traits rolled by the game's own generator; five rolls: in each every track is followed by
+        /// 3 to 15 of 30 (sampling noise), and over all five each by 20 % to 40 % of the Duplicants.
+        /// </summary>
+        private static void Spread(StringBuilder o, Report r)
+        {
+            const int n = 30, rounds = 5;
+            List<Personality> people = Db.Get().Personalities.GetAll(true, false).OrderBy(x => x.Id).Take(n).ToList();
+            if (!r.Require(people.Count == n, "30 personalities", people.Count.ToString())) return;
+            Dictionary<LifeTrack, int> pooled = AllTracks.ToDictionary(t => t, t => 0);
+            for (int round = 0; round < rounds; round++)
             {
-                rec.SetActivityForTest(outside, (need - 0.5f) / LifeRecord.ActivityWeight);
-                o.Append("  before review: ").Append(Scores(rec)).Append('\n');
-                rec.ReviewForTest();
-                r.Check(rec.Follows(weak) && !rec.Follows(outside), "an outside track 3.5 ahead is not taken");
-                rec.SetActivityForTest(outside, (need + 0.5f) / LifeRecord.ActivityWeight);
-                rec.ReviewForTest();
-                o.Append("  after review: ").Append(Scores(rec)).Append(" -> ").Append(rec.TrackA).Append(" + ").Append(rec.TrackB).Append('\n');
-                r.Check(rec.Follows(outside) && !rec.Follows(weak), "one 4.5 ahead replaces the weaker track");
-                r.Check(!rec.HoldsPerk(weak, 0), "the dropped track holds no perk");
-                r.Near(40f, rec.TrackValue(weak), 0.001f, "the dropped track keeps its value");
+                Dictionary<LifeTrack, int> count = AllTracks.ToDictionary(t => t, t => 0);
+                int same = 0;
+                for (int i = 0; i < n; i++)
+                {
+                    MinionStartingStats stats = new MinionStartingStats(people[i]);
+                    TrackProfile p = new TrackProfile { Id = 1000 + round * n + i };
+                    foreach (KeyValuePair<Database.SkillGroup, float> apt in stats.skillAptitudes) if (apt.Value > 0f) p.AddInterest(apt.Key.Id);
+                    foreach (Trait t in stats.Traits) p.AddTrait(t.Id);
+                    if (stats.joyTrait != null) p.AddTrait(stats.joyTrait.Id);
+                    if (stats.stressTrait != null) p.AddTrait(stats.stressTrait.Id);
+                    TrackPicker.Pick(p, out LifeTrack work, out LifeTrack life);
+                    if (work == life) same++;
+                    count[work]++;
+                    count[life]++;
+                    if (round == 0 && i < 6)
+                    {
+                        o.Append("  ").Append(stats.Name).Append(" [").Append(string.Join(",", stats.skillAptitudes.Keys.Select(g => g.Id).ToArray())).Append("] [")
+                            .Append(string.Join(",", p.Traits.ToArray())).Append("] -> ").Append(work).Append(" + ").Append(life).Append('\n');
+                    }
+                }
+                o.Append("  colony ").Append(round + 1).Append(": ").Append(string.Join(", ", AllTracks.Select(t => t + " " + count[t]).ToArray())).Append('\n');
+                r.Equal(0, same, "colony " + (round + 1) + ": never the same track twice");
+                r.Check(AllTracks.All(t => count[t] >= 3 && count[t] <= n / 2), "colony " + (round + 1) + ": every track followed by 3 to 15 of 30",
+                    string.Join(", ", AllTracks.Select(t => t + " " + count[t]).ToArray()));
+                foreach (LifeTrack t in AllTracks) pooled[t] += count[t];
             }
+            o.Append("  all ").Append(rounds * n).Append(": ").Append(string.Join(", ", AllTracks.Select(t => t + " " + pooled[t]).ToArray())).Append('\n');
+            r.Check(AllTracks.All(t => pooled[t] >= rounds * n / 5 && pooled[t] <= rounds * n * 2 / 5), "all five: every track followed by 20 % to 40 % of Duplicants",
+                string.Join(", ", AllTracks.Select(t => t + " " + pooled[t]).ToArray()));
+        }
+
+        /// <summary>A record picked by the first rule (Company + Comfort) is picked again once by the new one; values stay.</summary>
+        private static void Repick(LifeRecord rec, StringBuilder o, Report r)
+        {
+            rec.ResetForTest();
+            LifeTrack a = rec.TrackA, b = rec.TrackB;
+            rec.SetTrackForTest(LifeTrack.Company, 45f);
+            rec.SetTrackForTest(LifeTrack.Comfort, 20f);
+            rec.RepickForTest(LifeTrack.Company, LifeTrack.Comfort);
+            o.Append("  Company + Comfort -> ").Append(rec.TrackA).Append(" + ").Append(rec.TrackB).Append('\n');
+            r.Check(rec.TrackA == a && rec.TrackB == b, "picked again by the new rule");
+            r.Near(45f, rec.TrackValue(LifeTrack.Company), 0.001f, "values stay");
+            LifeTrack before = rec.TrackA;
+            rec.SetActivityForTest(LifeTrack.Craft, 3f);
+            r.Check(rec.TrackA == before, "only once: nothing moves until the review");
             rec.ResetForTest();
         }
 
