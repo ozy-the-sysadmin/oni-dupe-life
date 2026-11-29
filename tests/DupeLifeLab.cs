@@ -380,15 +380,26 @@ namespace OniTests
                 oldSchedules[m] = old;
                 old?.Unassign(s);
                 testSchedule.Assign(s);
-                m.transform.SetPosition(Grid.CellToPosCBC(L(4, 1), Grid.SceneLayer.Move));
                 m.GetAmounts().Get(Db.Get().Amounts.Stamina).SetValue(20f);
             }
-            bool[] ok = new bool[1];
-            yield return RunUntil(() => a.HasTag(GameTags.Asleep) && b.HasTag(GameTags.Asleep), 240f, ok, null, 3);
+            // A Duplicant asleep or busy elsewhere when moved keeps its chore (and its Asleep tag) there: its chore is
+            // stopped before the move, and only sleep inside the lab counts; one that ends up outside is moved again.
             CavityInfo lab = Game.Instance.roomProber.GetCavityForCell(L(4, 2));
-            bool inLab = lab != null && Game.Instance.roomProber.GetCavityForCell(Grid.PosToCell(a)) == lab
-                && Game.Instance.roomProber.GetCavityForCell(Grid.PosToCell(b)) == lab;
-            r.Check(ok[0] && inLab, "both asleep in the room", "asleep " + ok[0] + ", in the lab " + inLab);
+            Func<MinionIdentity, bool> inside = m => lab != null && Game.Instance.roomProber.GetCavityForCell(Grid.PosToCell(m)) == lab;
+            bool[] ok = new bool[1];
+            for (int attempt = 0; attempt < 3 && !ok[0]; attempt++)
+            {
+                foreach (MinionIdentity m in new[] { a, b })
+                {
+                    if (attempt > 0 && inside(m) && m.HasTag(GameTags.Asleep)) continue;
+                    m.GetComponent<ChoreDriver>().StopChore();
+                    m.transform.SetPosition(Grid.CellToPosCBC(L(4, 1), Grid.SceneLayer.Move));
+                }
+                yield return RunUntil(() => a.HasTag(GameTags.Asleep) && b.HasTag(GameTags.Asleep) && inside(a) && inside(b), 120f, ok, null, 3);
+                if (!ok[0]) o.Append("  attempt ").Append(attempt + 1).Append(": A asleep ").Append(a.HasTag(GameTags.Asleep)).Append(" inside ").Append(inside(a))
+                    .Append(", B asleep ").Append(b.HasTag(GameTags.Asleep)).Append(" inside ").Append(inside(b)).Append('\n');
+            }
+            r.Check(ok[0], "both asleep in the room", "A inside " + inside(a) + ", B inside " + inside(b));
             yield return RunFor(9f);
             bool ea = DupeLife.Life.LifeRecord.Of(a).Met(DupeLife.Life.LifeEvent.SleptBesidePartner), eb = DupeLife.Life.LifeRecord.Of(b).Met(DupeLife.Life.LifeEvent.SleptBesidePartner);
             r.Check(ea && eb, "both slept near their partner (an event of their day)", "A " + ea + " B " + eb);
