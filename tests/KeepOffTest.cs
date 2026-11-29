@@ -1,0 +1,177 @@
+// Data of a part that is off stays in the colony, inert, and comes back when the part is on again. Run with the
+// toolbox's harness from the repository root (<toolbox>\harness\oniprobe.ps1); options are read at load, so each
+// switch needs a restart:
+//   session 1 (all on):  SharedBedTest "setup;sleep"; DupeLifeLab "stage"; KeepOffTest "seed:KeepOff_On;write:off"
+//   session 2 (off):     KeepOffTest "never" (on the default save); TestLab.Load KeepOff_On; KeepOffTest "off;save:KeepOff_Off;write:on"
+//   session 3 (on):      TestLab.Load KeepOff_Off; KeepOffTest "back;write:on"
+// Steps (';'-separated):
+//   seed:<name>   note every pair (names, tie, bond, mood, memories) and every Comfy Bed whose side B is owned (cell,
+//                 owner), then pause and save to <name>.sav
+//   write:<on|off> write the mod's config.json in the running profile with Social and SharedBed on or off ("on" deletes it)
+//   never         Social and SharedBed off: a colony that never used them has no ledger and no SharedBed component
+//   off           Social and SharedBed off: the ledger and the beds are back as noted; 60 game seconds change nothing
+//                 (no decay, no presence check); no side B is spawned
+//   back          both on again: the ledger and side B's owners are as noted (checked paused, right after the load),
+//                 and side B is spawned and owned again
+//   save:<name>   pause and save to <name>.sav
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+using DupeLife.Core;
+using DupeLife.Places;
+using DupeLife.Social;
+using UnityEngine;
+using static OniTests.TestLab;
+
+namespace OniTests
+{
+    public static class KeepOffTest
+    {
+        private static string StateFile => Path.Combine(Kit.StateDir, "keepoff.txt");
+
+        public static IEnumerator Run(string arg, StringBuilder o)
+        {
+            Report r = new Report("Keep off " + arg, o);
+            foreach (string raw in arg.Split(';'))
+            {
+                string step = raw.Trim();
+                if (step.Length == 0) continue;
+                o.Append("> ").Append(step).Append('\n');
+                string[] p = step.Split(':');
+                IEnumerator e = null;
+                try
+                {
+                    switch (p[0])
+                    {
+                        case "seed": Seed(o, r); Save(p[1], o); break;
+                        case "save": Save(p[1], o); break;
+                        case "write": Write(p[1] == "on", o); break;
+                        case "never": Never(r); break;
+                        case "off": e = Off(o, r); break;
+                        case "back":
+                            Compare(o, r, "after turning on again");
+                            r.Check(UnityEngine.Object.FindObjectsOfType<SharedBed>().Any(b => b.IsShared), "side B is back, owned");
+                            break;
+                        default: r.Check(false, "known step " + p[0]); break;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    r.Check(false, "step " + step, ex.ToString());
+                }
+                if (e == null) continue;
+                while (true)
+                {
+                    object cur;
+                    try
+                    {
+                        if (!e.MoveNext()) break;
+                        cur = e.Current;
+                    }
+                    catch (Exception ex)
+                    {
+                        r.Check(false, "step " + step, ex.ToString());
+                        break;
+                    }
+                    yield return cur;
+                }
+            }
+            r.Summary();
+        }
+
+        private static string F(float v) => v.ToString("R", CultureInfo.InvariantCulture);
+
+        /// <summary>One line per pair and per shared bed, by names and cells (instance ids change between launches).</summary>
+        private static List<string> Snapshot()
+        {
+            List<string> lines = new List<string>();
+            SocialLedger l = SocialLedger.Instance;
+            if (l != null)
+            {
+                Dictionary<int, MinionIdentity> live = SocialLedger.LiveById();
+                Func<int, string> name = id => live.TryGetValue(id, out MinionIdentity m) ? m.GetProperName() : "#" + id;
+                foreach (PairData p in l.Pairs)
+                {
+                    lines.Add("pair " + name(p.A) + "-" + name(p.B) + " tie=" + p.Tie + " bond=" + F(p.Bond) + " mood=" + F(p.Mood)
+                        + " mem=" + string.Join(",", p.Memories.Select(m => m.Kind + ":" + F(m.Value) + "@" + F(m.Start)).ToArray()));
+                }
+                lines.Add("log " + l.Log.Count);
+            }
+            foreach (SharedBed bed in UnityEngine.Object.FindObjectsOfType<SharedBed>())
+            {
+                MinionAssignablesProxy owner = bed.SavedSideBOwner;
+                if (owner != null)
+                {
+                    lines.Add("bed " + Grid.PosToCell(bed) + " sideB=" + owner.GetProperName());
+                }
+            }
+            lines.Sort(StringComparer.Ordinal);
+            return lines;
+        }
+
+        private static void Seed(StringBuilder o, Report r)
+        {
+            List<string> lines = Snapshot();
+            foreach (string line in lines) o.Append("  ").Append(line).Append('\n');
+            r.Check(lines.Any(x => x.StartsWith("pair ") && !x.Contains("tie=None")), "some ties to keep");
+            r.Check(lines.Any(x => x.StartsWith("bed ")), "a Comfy Bed with side B owned");
+            File.WriteAllLines(StateFile, lines.ToArray());
+        }
+
+        private static void Save(string name, StringBuilder o)
+        {
+            Kit.Pause();
+            o.Append("  saved ").Append(SaveLoader.Instance.Save(Kit.SaveDir + name + ".sav", false, false)).Append('\n');
+        }
+
+        private static void Write(bool on, StringBuilder o)
+        {
+            string path = Options.FilePath;
+            if (on)
+            {
+                if (File.Exists(path)) File.Delete(path);
+                o.Append("  deleted ").Append(path).Append('\n');
+                return;
+            }
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            File.WriteAllText(path, "{ \"Social\": false, \"SharedBed\": false }");
+            o.Append("  wrote ").Append(path).Append('\n');
+        }
+
+        private static void Never(Report r)
+        {
+            r.Check(!Options.Instance.Social && !Options.Instance.SharedBed, "Social and SharedBed off");
+            r.Check(SaveGame.Instance.GetComponent<SocialLedger>() == null, "a colony that never used Social has no ledger");
+            r.Equal(0, UnityEngine.Object.FindObjectsOfType<SharedBed>().Length, "no SharedBed component where none was saved");
+            GameObject prefab = Assets.GetPrefab(LuxuryBedConfig.ID);
+            r.Check(prefab.GetComponent<SharedBed>() == null, "the Comfy Bed prefab is vanilla");
+        }
+
+        private static void Compare(StringBuilder o, Report r, string when)
+        {
+            List<string> want = File.ReadAllLines(StateFile).ToList();
+            List<string> got = Snapshot();
+            foreach (string line in got) o.Append("  ").Append(line).Append('\n');
+            r.Check(want.Count > 0 && want.SequenceEqual(got), "ledger and side B owners as saved, " + when,
+                "missing: " + string.Join(" | ", want.Except(got).ToArray()) + " extra: " + string.Join(" | ", got.Except(want).ToArray()));
+        }
+
+        private static IEnumerator Off(StringBuilder o, Report r)
+        {
+            r.Check(!Options.Instance.Social && !Options.Instance.SharedBed, "Social and SharedBed off");
+            SocialLedger l = SocialLedger.Instance;
+            r.Check(l != null && !SocialLedger.Running, "the saved ledger is loaded and idle");
+            Compare(o, r, "after loading with the parts off");
+            int ticks = l != null ? l.PresenceTicks : -1;
+            yield return RunFor(60f);
+            Compare(o, r, "after 60 game seconds off");
+            r.Equal(ticks, l != null ? l.PresenceTicks : -1, "no presence check while off");
+            r.Check(UnityEngine.Object.FindObjectsOfType<SharedBed>().All(b => b.SideB == null), "no side B spawned while off");
+            r.Equal(0, UnityEngine.Object.FindObjectsOfType<SharedBedSide>().Length, "no side B entity");
+        }
+    }
+}

@@ -57,6 +57,12 @@ namespace DupeLife.Ui
 
         private void FillSocial(MinionIdentity minion)
         {
+            // Social off: ties kept from a save are not shown.
+            social.gameObject.SetActive(SocialLedger.Running);
+            if (!SocialLedger.Running)
+            {
+                return;
+            }
             SocialLedger ledger = SocialLedger.Instance;
             int id = SocialLedger.IdOf(minion);
             int row = 0;

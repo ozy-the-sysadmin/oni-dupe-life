@@ -184,8 +184,15 @@ namespace DupeLife.Social
 
         // ---- Update ----
 
+        /// <summary>False while the Social option is off: a ledger kept from a save then stays exactly as loaded.</summary>
+        public static bool Running => Options.Instance.Social;
+
         public void Sim1000ms(float dt)
         {
+            if (!Running)
+            {
+                return;
+            }
             try
             {
                 float now = Now;

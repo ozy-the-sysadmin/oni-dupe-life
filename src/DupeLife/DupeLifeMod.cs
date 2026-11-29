@@ -10,7 +10,7 @@ namespace DupeLife
 {
     /// <summary>
     /// Mod entry point. Patches are applied one by one: a target missing on a game build turns off only its part. A part
-    /// whose option is off installs nothing, so it leaves no trace in a colony.
+    /// whose option is off adds nothing to a colony that never used it, and keeps what a colony already has, inert.
     /// </summary>
     public sealed class DupeLifeMod : UserMod2
     {
@@ -21,6 +21,10 @@ namespace DupeLife
                 Options.Load();
                 Options options = Options.Instance;
                 Text.Register();
+                // Saved data of a part that is off stays in the colony, inert (KeptComponents).
+                KeptComponents.Install(harmony);
+                SharedBed.InstallPrefab(harmony);
+                Hooks.InstallLedger(harmony);
                 if (options.SharedBed)
                 {
                     SharedBed.Install(harmony);

@@ -19,10 +19,18 @@ namespace DupeLife.Social
         /// <summary>Stinky.Emit's reach: 1.5 tiles, squared.</summary>
         private const float StinkyRangeSq = 2.25f;
 
-        public static void Install(Harmony harmony)
+        /// <summary>
+        /// The ledger on the colony's SaveGame object, installed whatever the Social option: on, it is added; off, it is
+        /// only kept where a save holds one (inert: <see cref="SocialLedger"/> does nothing while Social is off).
+        /// </summary>
+        public static void InstallLedger(Harmony harmony)
         {
             Patching.Apply(harmony, AccessTools.Method(typeof(SaveGame), "OnPrefabInit"), "SaveGame.OnPrefabInit", typeof(Hooks),
                 postfix: nameof(SaveGame_OnPrefabInit_Postfix));
+        }
+
+        public static void Install(Harmony harmony)
+        {
             Patching.Apply(harmony, AccessTools.Method(typeof(MinionIdentity), "OnSpawn"), "MinionIdentity.OnSpawn", typeof(Hooks),
                 postfix: nameof(MinionIdentity_OnSpawn_Postfix));
             Patching.Apply(harmony, AccessTools.Method(typeof(BansheeChore.StatesInstance), nameof(BansheeChore.StatesInstance.BotherAudience)),
@@ -44,7 +52,14 @@ namespace DupeLife.Social
         {
             try
             {
-                __instance.gameObject.AddOrGet<SocialLedger>();
+                if (Options.Instance.Social)
+                {
+                    __instance.gameObject.AddOrGet<SocialLedger>();
+                }
+                else
+                {
+                    KeptComponents.Keep<SocialLedger>(__instance.gameObject);
+                }
             }
             catch (Exception e)
             {

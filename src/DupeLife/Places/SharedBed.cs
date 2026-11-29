@@ -71,10 +71,18 @@ namespace DupeLife.Places
             }
         }
 
-        public static void Install(Harmony harmony)
+        /// <summary>
+        /// The Comfy Bed prefab hook, installed whatever the option: on, the bed gets this component; off, it is only kept
+        /// where a save holds one.
+        /// </summary>
+        public static void InstallPrefab(Harmony harmony)
         {
             Patching.Apply(harmony, AccessTools.Method(typeof(LuxuryBedConfig), nameof(LuxuryBedConfig.DoPostConfigureComplete)),
                 "LuxuryBedConfig.DoPostConfigureComplete", typeof(SharedBed), postfix: nameof(LuxuryBed_Postfix));
+        }
+
+        public static void Install(Harmony harmony)
+        {
             Patching.Apply(harmony, AccessTools.Method(typeof(Workable), nameof(Workable.GetWorkOffset)), "Workable.GetWorkOffset",
                 typeof(SharedBed), postfix: nameof(GetWorkOffset_Postfix));
             Patching.Apply(harmony, AccessTools.Method(typeof(BuildingFacade), nameof(BuildingFacade.ChangeBuilding)), "BuildingFacade.ChangeBuilding",
@@ -91,6 +99,11 @@ namespace DupeLife.Places
         protected override void OnSpawn()
         {
             base.OnSpawn();
+            // Kept from a save while the option is off: inert, side B's owner saved again as loaded.
+            if (!Options.Instance.SharedBed)
+            {
+                return;
+            }
             Subscribe((int)GameHashes.RefreshUserMenu, OnRefreshUserMenuDelegate, this);
             GameObject go = Util.KInstantiate(Assets.GetPrefab(SharedBedSideConfig.Id), transform.GetPosition());
             go.GetComponent<SharedBedSide>().Bed = this;
@@ -135,8 +148,15 @@ namespace DupeLife.Places
         {
             try
             {
-                go.AddOrGet<SharedBed>();
-                go.AddOrGet<SharedBedPillow>();
+                if (Options.Instance.SharedBed)
+                {
+                    go.AddOrGet<SharedBed>();
+                    go.AddOrGet<SharedBedPillow>();
+                }
+                else
+                {
+                    KeptComponents.Keep<SharedBed>(go);
+                }
             }
             catch (Exception e)
             {

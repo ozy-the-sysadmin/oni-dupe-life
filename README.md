@@ -38,8 +38,9 @@ One switch per part, read when the game starts from `mods\config\DupeLife\config
 { "Social": true, "LifeTab": true, "SharedBed": true, "Affinity": true, "YearCycles": 50 }
 ```
 
-A part that is off installs nothing. `Affinity` needs `Social`. `YearCycles` (10 to 500) sets how often print days
-come round.
+A part that is off adds nothing to a colony that never used it; what a colony already has from it (its ties, side
+B's sleeper) stays in the save untouched and comes back when the part is on again. `Affinity` needs `Social`.
+`YearCycles` (10 to 500) sets how often print days come round.
 
 ## Build
 

@@ -48,6 +48,10 @@ namespace DupeLife.Social
 
         public void Sim4000ms(float dt)
         {
+            if (!Running)
+            {
+                return;
+            }
             try
             {
                 PresenceTicks++;
