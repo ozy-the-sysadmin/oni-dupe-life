@@ -32,8 +32,8 @@ staticID `DupeLife`, assembly and namespace `DupeLife`, log prefix `[DupeLife]`.
   Duplicant and their friends) or a dinner for two. A party needs a Recreation Room and a party cake: the cycle before,
   Klei's unused party cake (its own art and state machine, three tiers; five kinds: Mush, Berry, Dusk Cap, Frost, Bog
   Jelly) is baked in the room; on the day, guests on downtime chat and dance at party spots (Klei's unused party code).
-  Parties, celebrations and the regular party need the Frosty Planet Pack: Klei's cake art is in its files and the mod
-  ships none. Without it they are not offered (dinners, memorials, anniversaries and print days are), and party plans
+  Parties, celebrations and the regular party need the Frosty Planet Pack: Klei's cake (its build and animations) is in
+  its files; the mod ships only a texture of its own for each kind but Mush, drawn on that cake. Without it they are not offered (dinners, memorials, anniversaries and print days are), and party plans
   in a save wait, inert, until it is back; a cake already placed is lost then, like without the mod.
   Standing orders: print days (off,
   friends, everyone), partnership anniversary dinners, memorials at the grave after a death (off, friends,

@@ -16,12 +16,26 @@ namespace DupeLife.Events
         public Func<string> Name;
         public Tag Ingredient;
         public int PerTier;
-        /// <summary>Stand-in look until the art comes (M12): Klei's cake, tinted.</summary>
-        public Color Tint;
+        /// <summary>The kind's texture in the mod's <c>art</c> folder (<see cref="CakeArt"/>); null: Klei's cake as it is.</summary>
+        public string Art;
+        private HashedString animName;
         /// <summary>Foods whose lovers are pleased by this cake (raw and cooked ids).</summary>
         public string[] Favourites;
 
         public int Units => PerTier * PartyCakeConfig.Tiers;
+
+        /// <summary>The kind's kanim; Klei's cake when it has no art of its own or its art did not load.</summary>
+        public KAnimFile AnimFile
+        {
+            get
+            {
+                if (Art != null && Assets.TryGetAnim(animName.IsValid ? animName : animName = new HashedString(CakeArt.AnimName(Art)), out KAnimFile own))
+                {
+                    return own;
+                }
+                return Assets.TryGetAnim(PartyCakeConfig.Anim, out KAnimFile klei) ? klei : null;
+            }
+        }
 
         /// <summary>The ingredient exists in this game (DLC ingredients are absent without their DLC).</summary>
         public bool Exists => Assets.GetPrefab(Ingredient) != null;
@@ -60,15 +74,15 @@ namespace DupeLife.Events
         /// <summary>In the order "any available" tries them. Base-game ingredients first; Bog Jelly needs Spaced Out.</summary>
         public static readonly CakeVariant[] All =
         {
-            new CakeVariant { Id = MushId, Name = () => Text.CakeMush, Ingredient = new Tag("MushBar"), PerTier = 10, Tint = Color.white,
+            new CakeVariant { Id = MushId, Name = () => Text.CakeMush, Ingredient = new Tag("MushBar"), PerTier = 10,
                 Favourites = new[] { "MushBar", "FriedMushBar" } },
-            new CakeVariant { Id = "Berry", Name = () => Text.CakeBerry, Ingredient = new Tag("PrickleFruit"), PerTier = 5, Tint = new Color(1f, 0.78f, 0.86f),
+            new CakeVariant { Id = "Berry", Name = () => Text.CakeBerry, Ingredient = new Tag("PrickleFruit"), PerTier = 5, Art = "cake_berry",
                 Favourites = new[] { "PrickleFruit", "GrilledPrickleFruit" } },
-            new CakeVariant { Id = "Mushroom", Name = () => Text.CakeMushroom, Ingredient = new Tag("Mushroom"), PerTier = 3, Tint = new Color(0.86f, 0.76f, 0.66f),
+            new CakeVariant { Id = "Mushroom", Name = () => Text.CakeMushroom, Ingredient = new Tag("Mushroom"), PerTier = 3, Art = "cake_duskcap",
                 Favourites = new[] { "Mushroom", "FriedMushroom" } },
-            new CakeVariant { Id = "Frost", Name = () => Text.CakeFrost, Ingredient = new Tag("ColdWheatSeed"), PerTier = 20, Tint = new Color(0.8f, 0.9f, 1f),
+            new CakeVariant { Id = "Frost", Name = () => Text.CakeFrost, Ingredient = new Tag("ColdWheatSeed"), PerTier = 20, Art = "cake_frost",
                 Favourites = new[] { "ColdWheatBread" } },
-            new CakeVariant { Id = "Jelly", Name = () => Text.CakeJelly, Ingredient = new Tag("SwampFruit"), PerTier = 4, Tint = new Color(0.8f, 1f, 0.76f),
+            new CakeVariant { Id = "Jelly", Name = () => Text.CakeJelly, Ingredient = new Tag("SwampFruit"), PerTier = 4, Art = "cake_bogjelly",
                 Favourites = new[] { "SwampFruit", "SwampDelights" } },
         };
 

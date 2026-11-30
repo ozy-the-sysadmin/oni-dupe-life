@@ -22,7 +22,7 @@
 //               "· 4 came"; a celebration for A asks A and B (friends), not C
 //   berry       the kinds of cake: Mush, Berry, Dusk Cap and Frost exist (Bog Jelly with Spaced Out); with 15 Bristle
 //               Berries on the floor and 10 Mush Bars, "any available" means a Berry cake; a party planned with the
-//               Berry cake through the window bakes one (tinted, named, 15 berries in it); C, whose favourite meal is
+//               Berry cake through the window bakes one (its own art, named, 15 berries in it); C, whose favourite meal is
 //               Bristle Berry, also gets the liked-food event when coming; the party ends, its berries eaten
 //   orders      (a colony younger than a year has its clock moved past it first) print days Off hides them from the
 //               calendar, Friends shows them; a regular party every 5 cycles is planned 5 cycles on, its baking shown the cycle before; C and D's partnership is 50 cycles old today:
@@ -35,7 +35,11 @@
 //               the party's cake is placed.
 //   memorial    a Grave in the room; B dies: a memorial for B waits for the grave with A (B's friend) as guest; B is
 //               buried; on downtime A mourns at the grave: "Remembered a friend", the chronicle says "Memorial for B"
-//   berrynow    a Berry cake party today: the cake placed (stand-in: Klei's cake, tinted), camera on it, paused
+//   berrynow    a Berry cake party today: the cake placed, camera on it, paused
+//   pose:<kind>[:<zoom>]  three cakes of a kind (Mush, Berry, Mushroom, Frost, Jelly) in the room: just placed,
+//               mid-bake (third tier), lit; each drawn with the kind's kanim (Klei's for Mush) and that kanim's
+//               512 x 512 texture; camera on them at that orthographic size (default 6; smaller is closer), paused
+//   showplan:<kind>  the plan window for the party in 4 cycles with that cake chosen
 //   posecalendar  a party in 4 cycles (baker C, Berry cake), a dinner for C and D in 7, a regular party every 10, a memorial today
 //   showcolony  the Colony life screen, paused;  showplan  the plan window for the party in 4 cycles
 //   partynow    the party running (schedules on Recreation), camera on the room, paused
@@ -94,7 +98,8 @@ namespace OniTests
                         case "nodlc": e = NoDlc(o, r); break;
                         case "posecalendar": PoseCalendar(o, r); break;
                         case "showcolony": e = ShowColony(r); break;
-                        case "showplan": e = ShowPlan(r); break;
+                        case "showplan": e = ShowPlan(r, p.Length > 1 ? p[1] : null); break;
+                        case "pose": e = Pose(o, r, p[1], p.Length > 2 ? float.Parse(p[2], CultureInfo.InvariantCulture) : 6f); break;
                         case "scale": e = Scale(p[1]); break;
                         case "close": e = Close(); break;
                         case "cleanup": Cleanup(o); break;
@@ -580,7 +585,12 @@ namespace OniTests
             // The world's stock is counted now and then: wait until it sees the berries.
             bool[] seen = new bool[1];
             yield return RunUntil(() => berry.Stored(world) >= berry.Units, 30f, seen);
-            r.Equal("Berry", CakeVariants.Pick("", world).Id, "any available: a Berry cake (berries in full, Mush Bars short)");
+            // Earlier steps of the session (a second setup) may have left 30 Mush Bars or more on the world: Mush comes first then.
+            CakeVariant mush = CakeVariants.Find(CakeVariants.MushId);
+            if (mush.Stored(world) < mush.Units)
+                r.Equal("Berry", CakeVariants.Pick("", world).Id, "any available: a Berry cake (berries in full, Mush Bars short)");
+            else
+                r.Equal(CakeVariants.MushId, CakeVariants.Pick("", world).Id, "any available: Mush Bars in full, so a Mush cake (tried first)");
 
             LifeRecord rc = LifeRecord.Of(c);
             for (int i = 0; i < LifeRecord.MinTimesForLike + 2; i++) rc.NoteMeal("PrickleFruit", 0, true);
@@ -611,7 +621,7 @@ namespace OniTests
             if (!r.Require(cake != null, "the cake is placed")) yield break;
             r.Equal("Berry", cake.Variant, "a Berry cake");
             r.Equal(DupeLife.Text.CakeBerry.ToString(), cake.GetProperName(), "named Berry cake");
-            r.Check(((Color)cake.GetComponent<KBatchedAnimController>().TintColour) != Color.white, "tinted (stand-in look)");
+            r.Equal("dupelife_cake_berry_kanim", cake.GetComponent<KBatchedAnimController>().AnimFiles[0].name, "drawn with the Berry cake's own art");
             bool[] ok = new bool[1];
             yield return RunUntil(() => cake == null || cake.Ready, 900f, ok, FreshAir, 3);
             if (!r.Require(ok[0] && cake != null, "baked")) yield break;
@@ -865,12 +875,61 @@ namespace OniTests
             Kit.Pause();
         }
 
-        private static IEnumerator ShowPlan(Report r)
+        private static IEnumerator ShowPlan(Report r, string kind)
         {
             yield return OpenColony();
             PlannedEvent party = Planner.Plans.FirstOrDefault(x => x.Kind == EventKind.Party && !x.Standing);
-            r.Check(party != null && PlanWindow.Open(party.Cycle) != null, "plan window open");
+            PlanWindow w = party != null ? PlanWindow.Open(party.Cycle) : null;
+            r.Check(w != null, "plan window open");
+            if (w != null && kind != null)
+            {
+                w.cakeIndex = CakeVariants.Available().FindIndex(k => k.Id == kind) + 1;
+                w.Fill();
+                r.Check(w.cakeArt.enabled && w.cakeArt.sprite != null && w.cakeArt.sprite.texture == CakeVariants.Find(kind).AnimFile.GetData().build.GetTexture(0),
+                    kind + ": the cake row shows that kind's icon");
+            }
             yield return Kit.RealSeconds(0.8f);
+        }
+
+        private static IEnumerator Pose(StringBuilder o, Report r, string kindId, float zoom)
+        {
+            CakeVariant kind = CakeVariants.Find(kindId);
+            if (!r.Require(kind != null && kind.Exists, kindId + ": a kind of cake in this game")) yield break;
+            foreach (PlannedEvent old in Planner.Plans.ToList()) Planner.Remove(old.Id);
+            foreach (DupeLifeCake stray in DupeLifeCake.Live.ToList()) stray.Remove();
+            PlannedEvent party = Planner.Add(EventKind.Party, SocialLedger.Cycle + 3);
+            party.Cell = L(12, 1);
+            party.Cake = kindId;
+            GameObject prefab = Assets.GetPrefab(PartyCakeConfig.ID);
+            List<DupeLifeCake> cakes = new List<DupeLifeCake>();
+            foreach (int x in new[] { 9, 12, 15 })
+            {
+                GameObject go = GameUtil.KInstantiate(prefab, Grid.CellToPosCBC(L(x, 1), Grid.SceneLayer.Building), Grid.SceneLayer.Building);
+                DupeLifeCake cake = go.GetComponent<DupeLifeCake>();
+                cake.PlanId = party.Id;
+                cake.Variant = kindId;
+                go.SetActive(true);
+                cakes.Add(cake);
+            }
+            yield return Kit.Frames(3);
+            cakes[1].Smi.GoTo(cakes[1].Smi.sm.creating.tier3.work);
+            cakes[2].Smi.GoTo(cakes[2].Smi.sm.party);
+            yield return Kit.Frames(3);
+            string want = kind.Art != null ? "dupelife_" + kind.Art + "_kanim" : PartyCakeConfig.Anim;
+            foreach (DupeLifeCake cake in cakes)
+            {
+                KBatchedAnimController anim = cake.GetComponent<KBatchedAnimController>();
+                r.Equal(want, anim.AnimFiles[0].name, kindId + ": drawn with " + want);
+            }
+            Texture2D tex = kind.AnimFile.GetData().build.GetTexture(0);
+            o.Append("  ").Append(kindId).Append(" texture ").Append(tex.name).Append(' ').Append(tex.width).Append('x').Append(tex.height).Append('\n');
+            r.Check(kind.Art == null || (tex.width == 512 && tex.height == 512 && tex.name == "dupelife_" + kind.Art), kindId + ": its own 512 x 512 texture");
+            // The Duplicants out of the picture, by the chair.
+            foreach (MinionIdentity m in Four()) m.transform.SetPosition(Grid.CellToPosCBC(L(3, 1), Grid.SceneLayer.Move));
+            Kit.Focus(cakes[1].gameObject, zoom);
+            yield return Kit.RealSeconds(0.5f);
+            Kit.Pause();
+            yield return Kit.RealSeconds(0.3f);
         }
 
         private static IEnumerator Close()

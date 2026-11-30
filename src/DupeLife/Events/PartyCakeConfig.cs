@@ -144,7 +144,7 @@ namespace DupeLife.Events
             Dress();
         }
 
-        /// <summary>Its kind's name and, until the art comes, Klei's cake tinted for the kind.</summary>
+        /// <summary>Its kind's name and art (<see cref="CakeArt"/>).</summary>
         public void Dress()
         {
             CakeVariant kind = Kind;
@@ -152,9 +152,10 @@ namespace DupeLife.Events
             {
                 selectable.SetName(kind.Name());
             }
-            if (TryGetComponent(out KBatchedAnimController anim))
+            KAnimFile art = kind.AnimFile;
+            if (art != null && TryGetComponent(out KBatchedAnimController anim) && (anim.AnimFiles == null || anim.AnimFiles.Length != 1 || anim.AnimFiles[0] != art))
             {
-                anim.TintColour = kind.Tint;
+                anim.SwapAnims(new[] { art });
             }
         }
 

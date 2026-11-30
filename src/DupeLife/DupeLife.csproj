@@ -42,13 +42,16 @@
   <ItemGroup>
     <None Include="mod.yaml;mod_info.yaml" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\LICENSE" Link="LICENSE" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="art\*.png" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!-- Opt-in: -p:Deploy=true copies the mod into mods\Dev\DupeLife of OniUserDir. -->
   <Target Name="DeployToDevFolder" AfterTargets="Build" Condition="'$(Deploy)' == 'true'">
     <ItemGroup>
       <DeployFiles Include="$(OutDir)DupeLife.dll;$(OutDir)mod.yaml;$(OutDir)mod_info.yaml;$(OutDir)LICENSE" />
+      <DeployArt Include="$(OutDir)art\*.png" />
     </ItemGroup>
     <Copy SourceFiles="@(DeployFiles)" DestinationFolder="$(OniUserDir)\mods\Dev\DupeLife" />
+    <Copy SourceFiles="@(DeployArt)" DestinationFolder="$(OniUserDir)\mods\Dev\DupeLife\art" />
   </Target>
 </Project>

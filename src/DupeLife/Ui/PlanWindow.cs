@@ -235,10 +235,6 @@ namespace DupeLife.Ui
             HorizontalLayoutGroup cake = Row(win.transform, "Cake", Text.PlanCake);
             cakeRow = cake.gameObject;
             cakeArt = UiBits.Box(cake.transform, "Art", Color.white);
-            if (LifePlanner.CakeArt && Assets.TryGetAnim(PartyCakeConfig.Anim, out KAnimFile cakeAnim))
-            {
-                cakeArt.sprite = Def.GetUISpriteFromMultiObjectAnim(cakeAnim);
-            }
             cakeArt.preserveAspect = true;
             UiBits.Size(cakeArt, 30f, 30f);
             cakeChoice = new Selector(cake.transform, d => Cycle(ref cakeIndex, d, cakes.Count + 1));
@@ -373,7 +369,9 @@ namespace DupeLife.Ui
             string what = string.Format(Text.PlanCakeValue, variant.Name(), variant.Units, variant.IngredientName) + " "
                 + UiBits.Coloured(string.Format(Text.PlanStored, Mathf.FloorToInt(stored)), stored >= variant.Units ? UiBits.DarkDim : UiBits.Warn);
             cakeChoice.Set(cakeIndex == 0 ? string.Format(Text.PlanCakeAny, what) : what, true, true);
-            cakeArt.color = variant.Tint;
+            KAnimFile art = LifePlanner.CakeArt ? variant.AnimFile : null;
+            cakeArt.sprite = art != null ? Def.GetUISpriteFromMultiObjectAnim(art) : null;
+            cakeArt.enabled = art != null;
             baker.Root.SetActive(cake);
             MinionIdentity c = Baker();
             int bake = Mathf.Max(firstCycle, cycle - 1);

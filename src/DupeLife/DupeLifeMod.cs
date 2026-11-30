@@ -34,6 +34,7 @@ namespace DupeLife
                 }
                 LifeHooks.InstallPrefab(harmony);
                 EventHooks.InstallPrefab(harmony);
+                CakeArt.Install(harmony, path);
                 if (LifePlanner.Running)
                 {
                     EventHooks.Install(harmony);
