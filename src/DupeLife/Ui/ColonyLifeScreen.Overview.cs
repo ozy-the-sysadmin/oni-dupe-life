@@ -264,7 +264,7 @@ namespace DupeLife.Ui
             kpiPerks.Fill(fulfilment, perks.ToString());
             LifePlanner planner = LifePlanner.Running ? LifePlanner.Instance : null;
             int toParty = planner != null ? planner.CyclesToParty() : -1;
-            kpiParty.Fill(planner != null, toParty < 0 ? (string)Text.KpiNoParty : toParty == 0 ? (string)Text.KpiPartyToday : toParty.ToString());
+            kpiParty.Fill(planner != null && LifePlanner.CakeArt, toParty < 0 ? (string)Text.KpiNoParty : toParty == 0 ? (string)Text.KpiPartyToday : toParty.ToString());
 
             trackItems.Clear();
             for (int t = 0; t < LifeTracks.Count; t++)
@@ -360,8 +360,8 @@ namespace DupeLife.Ui
                 {
                     continue;
                 }
-                // An anniversary dinner shows as the anniversary itself.
-                if (p.Kind == EventKind.Dinner && p.Standing)
+                // An anniversary dinner shows as the anniversary itself; without the cake art a party waits unseen.
+                if ((p.Kind == EventKind.Dinner && p.Standing) || (p.NeedsCake && !LifePlanner.CakeArt))
                 {
                     continue;
                 }
@@ -439,7 +439,7 @@ namespace DupeLife.Ui
             orderPrintDays.Root.SetActive(on);
             orderAnniversaries.Root.SetActive(on);
             orderMemorials.Root.SetActive(on);
-            orderRegular.Root.SetActive(on);
+            orderRegular.Root.SetActive(on && LifePlanner.CakeArt);
             if (!on)
             {
                 return;

@@ -28,6 +28,11 @@
 //               calendar, Friends shows them; a regular party every 5 cycles is planned 5 cycles on, its baking shown the cycle before; C and D's partnership is 50 cycles old today:
 //               the anniversary order plans their dinner; eating in the same room counts for both; the day closes with
 //               a chronicle line; anniversaries Off plans none
+//   nodlc       without the Frosty Planet Pack (forced: LifePlanner.CakeArtForTest): a party planned today waits, inert
+//               (no cake placed, not put off when the day closes); no regular party is planned; no "Cycles to party"
+//               figure and no regular-party order; the calendar hides the party; the plan window offers only Dinner and
+//               does not open the hidden party; the print-day, anniversary and memorial orders stay. With the art back,
+//               the party's cake is placed.
 //   memorial    a Grave in the room; B dies: a memorial for B waits for the grave with A (B's friend) as guest; B is
 //               buried; on downtime A mourns at the grave: "Remembered a friend", the chronicle says "Memorial for B"
 //   berrynow    a Berry cake party today: the cake placed (stand-in: Klei's cake, tinted), camera on it, paused
@@ -86,6 +91,7 @@ namespace OniTests
                         case "berry": e = Berry(o, r); break;
                         case "berrynow": e = BerryNow(o, r); break;
                         case "memorial": e = Memorial(o, r); break;
+                        case "nodlc": e = NoDlc(o, r); break;
                         case "posecalendar": PoseCalendar(o, r); break;
                         case "showcolony": e = ShowColony(r); break;
                         case "showplan": e = ShowPlan(r); break;
@@ -723,6 +729,63 @@ namespace OniTests
         {
             s.Refresh();
             return s.days.Sum(day => day.Events.Count(e => e.transform.parent.gameObject.activeSelf && e.text.EndsWith("print day")));
+        }
+
+        // ---- Without the Frosty Planet Pack ----
+
+        private static IEnumerator NoDlc(StringBuilder o, Report r)
+        {
+            LifePlanner pl = Planner;
+            foreach (PlannedEvent old in pl.Plans.ToList()) pl.Remove(old.Id);
+            pl.SetRegularEvery(0);
+            int today = SocialLedger.Cycle;
+            LifePlanner.CakeArtForTest = false;
+            try
+            {
+                r.Check(!LifePlanner.Cakes, "no cake events without the DLC");
+                PlannedEvent party = pl.Add(EventKind.Party, today);
+                party.Cell = LifePlanner.CellIn(LabRoom());
+                yield return RunFor(3f);
+                r.Check(pl.CakeOf(party.Id) == null && !party.Running, "the party waits: no cake placed");
+                r.Equal(-1, pl.CyclesToParty(), "no cycles to party");
+                pl.CloseDayForTest();
+                r.Check(pl.Find(party.Id) != null && party.Cycle == today && party.Waited == 0, "the day closes: the party is kept as it was, not put off");
+                pl.SetRegularEvery(5);
+                r.Check(pl.Plans.All(x => !(x.Standing && x.Kind == EventKind.Party)), "no regular party planned");
+
+                yield return OpenColony();
+                ColonyLifeScreen s = ColonyLifeScreen.Instance;
+                if (!r.Require(s != null && s.gameObject.activeInHierarchy, "Colony life open")) yield break;
+                s.Refresh();
+                yield return Kit.Frames(2);
+                r.Check(!s.kpiParty.Root.activeSelf, "no Cycles to party figure");
+                r.Check(!s.orderRegular.Root.activeSelf, "no regular-party order");
+                r.Check(s.orderPrintDays.Root.activeSelf && s.orderAnniversaries.Root.activeSelf && s.orderMemorials.Root.activeSelf,
+                    "print days, anniversaries and memorials still offered");
+                r.Check(!s.days[0].Events.Any(e => e.transform.parent.gameObject.activeSelf && e.text.StartsWith("Party")), "the calendar hides the party");
+                Click(s.days[0].Root.transform);
+                yield return Kit.Frames(5);
+                PlanWindow w = PlanWindow.Current;
+                if (!r.Require(w != null, "the day opens Plan an event")) yield break;
+                LocText[] labels = w.GetComponentsInChildren<LocText>(true);
+                bool Shown(string t) => labels.Any(l => l.text == t && l.gameObject.activeInHierarchy);
+                r.Equal(EventKind.Dinner, w.kind, "the window starts on Dinner");
+                r.Check(Shown(DupeLife.Text.PlanDinner), "Dinner offered");
+                r.Check(!Shown(DupeLife.Text.PlanParty) && !Shown(DupeLife.Text.PlanCelebration), "no Party or Celebration");
+                r.Check(!Shown(DupeLife.Text.PlanCallOff), "the hidden party is not opened");
+                w.Deactivate();
+                ManagementMenu.Instance.CloseAll();
+                yield return Kit.Frames(3);
+            }
+            finally
+            {
+                LifePlanner.CakeArtForTest = null;
+                pl.SetRegularEvery(0);
+            }
+            PlannedEvent back = pl.Plans.FirstOrDefault(x => x.Kind == EventKind.Party && !x.Standing);
+            yield return RunFor(3f);
+            r.Check(back != null && pl.CakeOf(back.Id) != null, "with the art back, the party's cake is placed");
+            foreach (PlannedEvent old in pl.Plans.ToList()) pl.Remove(old.Id);
         }
 
         // ---- Memorial ----

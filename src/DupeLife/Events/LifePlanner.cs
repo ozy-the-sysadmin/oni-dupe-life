@@ -52,6 +52,19 @@ namespace DupeLife.Events
         /// <summary>Parties need the Social part (celebrations and memorials read the ties).</summary>
         public static bool Running => Options.Instance.Parties && Options.Instance.Social;
 
+        /// <summary>
+        /// Parties and celebrations have a cake, drawn with Klei's <c>cake_kanim</c>, which is in the Frosty Planet Pack's
+        /// asset bundle: the game loads it, for every colony, only while that DLC is subscribed and enabled
+        /// (<c>BundledAssetsLoader</c>). Without it the cake events are not offered and planned ones wait, inert.
+        /// </summary>
+        public static bool CakeArt => CakeArtForTest ?? DlcManager.IsContentSubscribed(DlcManager.DLC2_ID);
+
+        /// <summary>Forces <see cref="CakeArt"/> (tests); null reads the game.</summary>
+        public static bool? CakeArtForTest;
+
+        /// <summary>Parties and celebrations run and are offered.</summary>
+        public static bool Cakes => Running && CakeArt;
+
         [Serialize] private List<PlannedEvent> plans = new List<PlannedEvent>();
         [Serialize] private int nextId = 1;
         [Serialize] private int lastDay = -1;
@@ -145,7 +158,7 @@ namespace DupeLife.Events
                     Remove(plans[i].Id);
                 }
             }
-            PlanRegular(Cycle);
+            PlanRegular(Cycle, CakeArt);
         }
 
         // ---- Plans ----
@@ -187,6 +200,10 @@ namespace DupeLife.Events
         public int CyclesToParty()
         {
             int best = -1, today = Cycle;
+            if (!CakeArt)
+            {
+                return best;
+            }
             foreach (PlannedEvent p in plans)
             {
                 if (p.NeedsCake)
@@ -221,27 +238,29 @@ namespace DupeLife.Events
             try
             {
                 int today = Cycle;
+                bool cakes = CakeArt;
                 if (lastDay < 0)
                 {
                     lastDay = today;
                 }
                 if (today != lastDay)
                 {
-                    NewDay(today);
+                    NewDay(today, cakes);
                     lastDay = today;
                 }
                 ticks++;
                 bool refill = ticks % 4 == 0;
                 for (int i = plans.Count - 1; i >= 0; i--)
                 {
-                    if (i < plans.Count)
+                    // Without the cake art a party or celebration waits as it is.
+                    if (i < plans.Count && (cakes || !plans[i].NeedsCake))
                     {
                         Tick(plans[i], today, refill);
                     }
                 }
                 if (ticks % 10 == 0)
                 {
-                    PlanRegular(today);
+                    PlanRegular(today, cakes);
                     PlanAnniversaries(today);
                     DropStrayCakes();
                 }
@@ -253,12 +272,12 @@ namespace DupeLife.Events
         }
 
         /// <summary>The cycle rolled over: events of earlier cycles end, or move to today when they could not happen.</summary>
-        private void NewDay(int today)
+        private void NewDay(int today, bool cakes)
         {
             for (int i = plans.Count - 1; i >= 0; i--)
             {
                 PlannedEvent p = plans[i];
-                if (p.Cycle >= today)
+                if (p.Cycle >= today || (!cakes && p.NeedsCake))
                 {
                     continue;
                 }
@@ -290,7 +309,7 @@ namespace DupeLife.Events
                         break;
                 }
             }
-            PlanRegular(today);
+            PlanRegular(today, cakes);
             PlanAnniversaries(today);
         }
 
@@ -406,9 +425,9 @@ namespace DupeLife.Events
 
         // ---- Standing orders ----
 
-        private void PlanRegular(int today)
+        private void PlanRegular(int today, bool cakes)
         {
-            if (regularEvery <= 0)
+            if (regularEvery <= 0 || !cakes)
             {
                 return;
             }
@@ -498,9 +517,9 @@ namespace DupeLife.Events
             switch (p.Kind)
             {
                 case EventKind.Party:
-                    return true;
+                    return CakeArt;
                 case EventKind.Celebration:
-                    return id == p.Who || Close(p.Who, id);
+                    return CakeArt && (id == p.Who || Close(p.Who, id));
                 case EventKind.Memorial:
                     return !p.Came.Contains(id) && (p.Everyone || p.Guests.Contains(id));
                 default:
@@ -930,14 +949,14 @@ namespace DupeLife.Events
         /// <summary>Ends today as the next cycle would (tests).</summary>
         public void CloseDayForTest()
         {
-            NewDay(Cycle + 1);
+            NewDay(Cycle + 1, CakeArt);
         }
 
         /// <summary>Runs today's standing orders again (tests).</summary>
         public void PlanStandingForTest()
         {
             anniversaryDay = -1;
-            PlanRegular(Cycle);
+            PlanRegular(Cycle, CakeArt);
             PlanAnniversaries(Cycle);
         }
 

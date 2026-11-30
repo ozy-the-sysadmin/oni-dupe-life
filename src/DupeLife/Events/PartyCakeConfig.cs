@@ -13,7 +13,9 @@ namespace DupeLife.Events
     /// <c>tier_N_working</c>, <c>unlit</c>, <c>lit</c>, <c>finished</c>). The game never made a prefab for it; this is that
     /// prefab. Placed by the planner in the party's room the cycle before; eaten (its ingredients used up) when the party
     /// ends. The state machine is added only while the Parties option is on: off, a cake in a save sits there inert with
-    /// its Mush Bars. Without the mod the game skips the unknown prefab.
+    /// its Mush Bars. Without the mod, or without the Frosty Planet Pack (whose bundle holds the art,
+    /// <see cref="LifePlanner.CakeArt"/>), there is no prefab: the game skips a saved cake (a warning) and its ingredients
+    /// are lost; its plan stays and a new cake is placed when the art is back.
     /// </summary>
     public sealed class PartyCakeConfig : IEntityConfig
     {
@@ -27,6 +29,10 @@ namespace DupeLife.Events
 
         public GameObject CreatePrefab()
         {
+            if (!LifePlanner.CakeArt)
+            {
+                return null;
+            }
             GameObject go = EntityTemplates.CreatePlacedEntity(ID, Text.CakeName, Text.CakeDescription, 1f, Assets.GetAnim(Anim), "base",
                 Grid.SceneLayer.Building, 1, 1, DECOR.BONUS.TIER1);
             go.AddOrGet<Prioritizable>();

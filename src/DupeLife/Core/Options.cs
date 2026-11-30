@@ -52,7 +52,9 @@ namespace DupeLife.Core
         /// Planned events: parties and celebrations (a Recreation Room and a party cake of 30 Mush Bars), dinners,
         /// memorials, and their standing orders (print days, partnership anniversaries, memorials, a regular party). They
         /// feed the Company track; no morale. Needs <see cref="Social"/>; planned from the Colony life screen. Off: nothing
-        /// is offered or run; plans, orders and a cake already placed stay in the colony as they are.
+        /// is offered or run; plans, orders and a cake already placed stay in the colony as they are. Parties, celebrations
+        /// and the regular party need the Frosty Planet Pack (the cake's art is in it); without it dinners, memorials,
+        /// anniversaries and print days still run, and party plans wait, inert, until it is back.
         /// </summary>
         [JsonProperty] public bool Parties { get; set; } = true;
 

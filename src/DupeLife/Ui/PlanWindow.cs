@@ -74,9 +74,14 @@ namespace DupeLife.Ui
             PlanWindow w = rt.gameObject.AddComponent<PlanWindow>();
             w.firstCycle = SocialLedger.Cycle;
             w.cycle = Mathf.Clamp(cycleIndex, w.firstCycle, w.firstCycle + ColonyLifeScreen.CalendarDays - 1);
+            bool cakes = LifePlanner.CakeArt;
+            if (!cakes)
+            {
+                w.kind = EventKind.Dinner;
+            }
             foreach (PlannedEvent p in planner.Plans)
             {
-                if (!p.Standing && p.Cycle == w.cycle && p.Kind != EventKind.Memorial)
+                if (!p.Standing && p.Cycle == w.cycle && p.Kind != EventKind.Memorial && (cakes || !p.NeedsCake))
                 {
                     w.editing = p;
                     break;
@@ -214,6 +219,8 @@ namespace DupeLife.Ui
             {
                 EventKind k = Kinds[i];
                 kindLabels[i] = UiBits.TextButton(seg.transform, names[i], UiBits.DarkSeg, UiBits.Hex(0xc8ccd6), 0.9f, () => SetKind(k), out kindBoxes[i]);
+                // Parties and celebrations need the Frosty Planet Pack (LifePlanner.CakeArt).
+                kindBoxes[i].gameObject.SetActive(k == EventKind.Dinner || LifePlanner.CakeArt);
             }
 
             when = new Selector(Row(win.transform, "When", Text.PlanWhen).transform, d => Step(ref cycle, d, firstCycle, firstCycle + ColonyLifeScreen.CalendarDays - 1));
@@ -228,7 +235,10 @@ namespace DupeLife.Ui
             HorizontalLayoutGroup cake = Row(win.transform, "Cake", Text.PlanCake);
             cakeRow = cake.gameObject;
             cakeArt = UiBits.Box(cake.transform, "Art", Color.white);
-            cakeArt.sprite = Def.GetUISpriteFromMultiObjectAnim(Assets.GetAnim(PartyCakeConfig.Anim));
+            if (LifePlanner.CakeArt && Assets.TryGetAnim(PartyCakeConfig.Anim, out KAnimFile cakeAnim))
+            {
+                cakeArt.sprite = Def.GetUISpriteFromMultiObjectAnim(cakeAnim);
+            }
             cakeArt.preserveAspect = true;
             UiBits.Size(cakeArt, 30f, 30f);
             cakeChoice = new Selector(cake.transform, d => Cycle(ref cakeIndex, d, cakes.Count + 1));
