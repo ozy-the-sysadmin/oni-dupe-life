@@ -1,7 +1,8 @@
 // Data of a part that is off stays in the colony, inert, and comes back when the part is on again. Run with the
 // toolbox's harness from the repository root (<toolbox>\harness\oniprobe.ps1); options are read at load, so each
 // switch needs a restart:
-//   session 1 (all on):  SharedBedTest "setup;sleep"; DupeLifeLab "stage"; KeepOffTest "seed:KeepOff_On;write:off"
+//   session 1 (all on):  SharedBedTest "setup;sleep"; DupeLifeLab "keep;stage" ("keep": SharedBed's partners stay, see
+//                        TestLab.SaveLife); KeepOffTest "seed:KeepOff_On;write:off"
 //   session 2 (off):     KeepOffTest "never" (on the default save); TestLab.Load KeepOff_On; KeepOffTest "off;save:KeepOff_Off;write:on"
 //   session 3 (on):      TestLab.Load KeepOff_Off; KeepOffTest "back;write:on"
 // Steps (';'-separated):

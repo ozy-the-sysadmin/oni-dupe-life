@@ -30,6 +30,7 @@
 //   showwindow  open the perk window for A (pose first), pause
 //   close       close windows and screens, deselect
 //   scale:<f>   sets the game's UI scale (every KCanvasScaler; not saved)
+//   cleanup     Dupe Life's state as it was before the test (TestLab.SaveLife, tests/LabSites.cs)
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -50,6 +51,7 @@ namespace OniTests
         public static IEnumerator Run(string arg, StringBuilder o)
         {
             Report r = new Report("LifeUi " + arg, o);
+            SaveLife("LifeUiTest", o, arg);
             foreach (string raw in arg.Split(';'))
             {
                 string step = raw.Trim();
@@ -61,6 +63,8 @@ namespace OniTests
                 {
                     switch (p[0])
                     {
+                        case "keep": break;
+                        case "cleanup": RestoreLife("LifeUiTest", o); break;
                         case "pose": e = Pose(o, r); break;
                         case "tab": e = Tab(o, r); break;
                         case "window": e = Window(o, r); break;

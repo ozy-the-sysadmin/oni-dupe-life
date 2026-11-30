@@ -13,6 +13,7 @@
 //                carries the record, so a save holds it and a load restores it
 //   restore      bring it back at the Printing Pod
 //   restored     (a frame later) the new Duplicant's record has the same fields, life traits and pairs, and is live
+//   cleanup      Dupe Life's state as it was before the test (TestLab.SaveLife, tests/LabSites.cs)
 // Always end with restore: the temporary storage is not saved, and a StoredMinion saved outside any storage is printed
 // back at load by the game's own code, which then throws in WearableAccessorizer.Update (vanilla, with or without this
 // mod: the outfit-change effect reads LockerNavigator.Instance while the colony loads).
@@ -42,6 +43,7 @@ namespace OniTests
         public static IEnumerator Run(string arg, StringBuilder o)
         {
             Report r = new Report("Stored " + arg, o);
+            SaveLife("StoredTest", o, arg);
             foreach (string raw in arg.Split(';'))
             {
                 string step = raw.Trim();
@@ -52,6 +54,8 @@ namespace OniTests
                 {
                     switch (p[0])
                     {
+                        case "keep": break;
+                        case "cleanup": RestoreLife("StoredTest", o); break;
                         case "store": Store(o, r); break;
                         case "stored": Stored(o, r); break;
                         case "restore": Restore(o, r); break;

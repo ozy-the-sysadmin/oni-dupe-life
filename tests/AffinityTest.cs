@@ -32,7 +32,8 @@
 //            eats first (at T2), then F2 sits at T3 beside him; camera on T2 and T3 for the screenshot; T1 back on
 //   view     camera on chairs B and C, close zoom
 //   diag     the corridor's cells (# solid, b building, . oxygen, c carbon dioxide), its buildings and each Duplicant's path cost to every chair
-//   cleanup  ties back to none, schedules back, the test schedules deleted
+//   cleanup  ties back to none, schedules back, the test schedules deleted; Dupe Life's state as before the test
+//            (TestLab.SaveLife, tests/LabSites.cs)
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -63,6 +64,7 @@ namespace OniTests
         public static IEnumerator Run(string arg, StringBuilder o)
         {
             Report r = new Report("Affinity " + arg, o);
+            SaveLife("AffinityTest", o, arg);
             Restore();
             foreach (string raw in arg.Split(';'))
             {
@@ -79,6 +81,7 @@ namespace OniTests
                         case "meals": Meals(o, r); break;
                         case "view": e = View(); break;
                         case "diag": Diag(o); break;
+                        case "keep": break;
                         case "cleanup": Cleanup(o); break;
                         case "perf": e = Perf(o, r); break;
                         case "dine": e = Dine(o, r); break;
@@ -120,13 +123,12 @@ namespace OniTests
             labY = int.Parse(v[1]);
             for (int i = 0; i < ChairNames.Length; i++) objs[ChairNames[i]] = Grid.Objects[L(ChairX[i], 1), (int)ObjectLayer.Building];
             for (int i = 0; i < TableNames.Length; i++) objs[TableNames[i]] = Grid.Objects[L(TableX[i], 1), (int)ObjectLayer.Building];
-            List<MinionIdentity> d = Kit.Dupes();
-            f1 = d.FirstOrDefault(m => m.GetProperName() == v[2]);
-            f2 = d.FirstOrDefault(m => m.GetProperName() == v[3]);
-            rival = d.FirstOrDefault(m => m.GetProperName() == v[4]);
+            f1 = DupeByKey(v[2]);
+            f2 = DupeByKey(v[3]);
+            rival = DupeByKey(v[4]);
         }
 
-        private static void WriteState() => File.WriteAllText(StateFile, labX + "|" + labY + "|" + Name(f1) + "|" + Name(f2) + "|" + Name(rival));
+        private static void WriteState() => File.WriteAllText(StateFile, labX + "|" + labY + "|" + DupeKey(f1) + "|" + DupeKey(f2) + "|" + DupeKey(rival));
 
         private static string Name(MinionIdentity m) => m == null ? "" : m.GetProperName();
 
@@ -269,7 +271,7 @@ namespace OniTests
             Schedule want = relax ? FindOrAdd("AffinityRelax", Db.Get().ScheduleGroups.Recreation) : FindOrAdd("AffinityWait", Db.Get().ScheduleGroups.Worktime);
             if (now == want) return;
             if (now != null && !now.name.StartsWith("Affinity"))
-                File.AppendAllText(StateFile + ".schedules", Name(m) + "|" + now.name + "\n");
+                File.AppendAllText(StateFile + ".schedules", DupeKey(m) + "|" + now.name + "\n");
             now?.Unassign(s);
             want.Assign(s);
         }
@@ -735,7 +737,7 @@ namespace OniTests
                 foreach (string line in File.ReadAllLines(file))
                 {
                     string[] v = line.Split('|');
-                    MinionIdentity m = Kit.Dupes().FirstOrDefault(x => x.GetProperName() == v[0]);
+                    MinionIdentity m = DupeByKey(v[0]);
                     Schedule old = ScheduleManager.Instance.GetSchedules().FirstOrDefault(x => x.name == v[1]);
                     if (m == null || old == null) continue;
                     Schedulable s = m.GetComponent<Schedulable>();
@@ -747,6 +749,7 @@ namespace OniTests
             foreach (Schedule s in ScheduleManager.Instance.GetSchedules().Where(x => x.name.StartsWith("Affinity")).ToList())
                 ScheduleManager.Instance.DeleteSchedule(s);
             o.Append("  schedules restored\n");
+            RestoreLife("AffinityTest", o);
         }
     }
 }

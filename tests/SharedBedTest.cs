@@ -3,10 +3,12 @@
 //   oniprobe.ps1 test tests\SharedBedTest.cs OniTests.SharedBedTest.Run "setup;sleep;view;save:SharedBed_P1" -Background
 //   oniprobe.ps1 test tests\SharedBedTest.cs OniTests.TestLab.Load SharedBed_P1 -Background
 //   oniprobe.ps1 test tests\SharedBedTest.cs OniTests.SharedBedTest.Run "restored" -Background
+// In the full suite (tests/README.md): "setup;sleep", then "ending", then "gate;bionic;pillow;disable;deconstruct;wake;cleanup".
 // Steps (';'-separated):
 //   setup          carve a sealed 10x7 lab near the colony (a site holding world-gen objects is skipped), one Comfy
 //                  Bed and two crown mouldings: a Private Bedroom
-//   sleep          two Duplicants (first two non-Bionic by name) made partners: A owns the bed, B its second side; an
+//   sleep          two Duplicants (first two non-Bionic by name) made partners, their Dupe Life records fresh (no
+//                  Thriving or perks left by an earlier test): A owns the bed, B its second side; an
 //                  all-sleep schedule until both sleep; checks both sleep on that bed at once, on opposite halves, both
 //                  get the Private Bedroom effects (vanilla, nothing more) and "slept beside my partner" is in their day
 //   gate           side B only for A's partner: a third Duplicant C is refused (with the reason in the assign screen's
@@ -22,12 +24,13 @@
 //                  defragments on side B at side B's spot, facing left; then back to no tie and no bed
 //   view           camera on the bed, close zoom (then `oniprobe.ps1 send screenshot`)
 //   wake           their schedules back
-//   save:<name>    pause and save to ToolkitTest\<name>.sav; the bed's cell and both names go to the state folder
+//   save:<name>    pause and save to ToolkitTest\<name>.sav; the bed's cell and both Duplicants go to the state folder
 //   restored       after loading that save: side B's owner and side A's owner are back
 //   pillow         second pillow shown while side B is owned, gone when it is not; side B's icon is the bed's
 //   skin:<id>      apply a Comfy Bed skin (BuildingFacade id, "default" for none) and report whether a second pillow shows
 //   disable        disable the bed: side B stops being operational and B leaves it; enable it again
 //   deconstruct    destroy the bed: side B is gone and B owns no bed
+//   cleanup        Dupe Life's state as it was before the test (TestLab.SaveLife, tests/LabSites.cs)
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -57,6 +60,7 @@ namespace OniTests
         public static IEnumerator Run(string arg, StringBuilder o)
         {
             Report r = new Report("SharedBed " + arg, o);
+            SaveLife("SharedBedTest", o, arg);
             Restore();
             foreach (string raw in arg.Split(';'))
             {
@@ -69,6 +73,8 @@ namespace OniTests
                 {
                     switch (p[0])
                     {
+                        case "keep": break;
+                        case "cleanup": RestoreLife("SharedBedTest", o); break;
                         case "setup": e = Setup(o, r); break;
                         case "sleep": e = Sleep(o, r); break;
                         case "view": e = View(); break;
@@ -124,12 +130,12 @@ namespace OniTests
             labX = int.Parse(v[0]);
             labY = int.Parse(v[1]);
             bed = Grid.Objects[L(4, 1), (int)ObjectLayer.Building];
-            a = Kit.Dupes().FirstOrDefault(m => m.GetProperName() == v[2]);
-            b = Kit.Dupes().FirstOrDefault(m => m.GetProperName() == v[3]);
+            a = DupeByKey(v[2]);
+            b = DupeByKey(v[3]);
         }
 
         private static void WriteState() => File.WriteAllText(StateFile,
-            labX + "|" + labY + "|" + (a == null ? "" : a.GetProperName()) + "|" + (b == null ? "" : b.GetProperName()));
+            labX + "|" + labY + "|" + DupeKey(a) + "|" + DupeKey(b));
 
         // ---- Lab ----
 
@@ -219,6 +225,8 @@ namespace OniTests
             a = d[0];
             b = d[1];
             WriteState();
+            // An earlier test may have left either Thriving or holding perks: the "no Dupe Life effect" checks need fresh records.
+            ResetLife(a, b);
             SharedBed shared = bed.GetComponent<SharedBed>();
             SetTie(a, b, Tie.Partner);
             Reassign(bed.GetComponent<Ownable>(), a);

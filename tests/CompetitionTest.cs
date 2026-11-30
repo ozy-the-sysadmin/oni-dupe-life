@@ -7,7 +7,7 @@
 //   then "cooler", then "chat;rates;off;cleanup" (each call stays within the harness's 120 s)
 // Steps (';'-separated):
 //   setup    carve a sealed 14x6 lab (an empty site, tests/LabSites.cs) with an Arcade Cabinet (x4) and a Water Cooler
-//            (x10); three non-Bionic Duplicants A, B, C, kept for the later steps
+//            (x10); three non-Bionic Duplicants A, B, C, their Dupe Life records fresh, kept for the later steps
 //   play     A and B friends, on an all-Recreation schedule, the arcade powered by hand (no wire) and the cooler
 //            dry: runs until both seats play, then pauses with the camera on the cabinet (screenshot)
 //   match    plays on until the match is decided: one match counted, a log line naming both, Won/Lost events, the
@@ -20,7 +20,8 @@
 //   rates    a simulated 40-Duplicant colony over 100 cycles (two at a cooler at a time): arguments and sore matches
 //            per cycle and per Duplicant
 //   off      Social off at run time: two players finish a session together, no match is counted, nothing logged
-//   cleanup  schedules back, ties none, the roll override cleared
+//   cleanup  schedules back, ties none, the roll override cleared; Dupe Life's state as before the test
+//            (TestLab.SaveLife, tests/LabSites.cs)
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -49,6 +50,7 @@ namespace OniTests
         public static IEnumerator Run(string arg, StringBuilder o)
         {
             Report r = new Report("Competition " + arg, o);
+            SaveLife("CompetitionTest", o, arg);
             Restore();
             foreach (string raw in arg.Split(';'))
             {
@@ -68,6 +70,7 @@ namespace OniTests
                         case "chat": e = Chat(o, r); break;
                         case "rates": Rates(o, r); break;
                         case "off": e = Off(o, r); break;
+                        case "keep": break;
                         case "cleanup": Cleanup(o); break;
                         default: r.Check(false, "known step " + step); break;
                     }
@@ -107,10 +110,9 @@ namespace OniTests
             string[] v = File.ReadAllText(StateFile).Trim().Split('|');
             labX = int.Parse(v[0]);
             labY = int.Parse(v[1]);
-            List<MinionIdentity> d = Kit.Dupes();
-            a = d.FirstOrDefault(m => m.GetProperName() == v[2]);
-            b = d.FirstOrDefault(m => m.GetProperName() == v[3]);
-            c = d.FirstOrDefault(m => m.GetProperName() == v[4]);
+            a = DupeByKey(v[2]);
+            b = DupeByKey(v[3]);
+            c = DupeByKey(v[4]);
             arcade = Grid.Objects[L(ArcadeX, 1), (int)ObjectLayer.Building];
             cooler = Grid.Objects[L(CoolerX, 1), (int)ObjectLayer.Building];
         }
@@ -124,6 +126,7 @@ namespace OniTests
             a = d[0];
             b = d[1];
             c = d[2];
+            ResetLife(a, b, c);
             if (File.Exists(StateFile)) File.Delete(StateFile);
             HashSet<int> skip = new HashSet<int>();
             bool empty = false;
@@ -144,7 +147,7 @@ namespace OniTests
             }
             if (!r.Require(empty, "an empty site within 6 tries")) yield break;
             ClearWildPlants(labX, labY, LabW, LabH);
-            File.WriteAllText(StateFile, labX + "|" + labY + "|" + Name(a) + "|" + Name(b) + "|" + Name(c));
+            File.WriteAllText(StateFile, labX + "|" + labY + "|" + DupeKey(a) + "|" + DupeKey(b) + "|" + DupeKey(c));
             arcade = Build("ArcadeMachine", L(ArcadeX, 1), o, "x" + ArcadeX);
             cooler = Build("WaterCooler", L(CoolerX, 1), o, "x" + CoolerX);
             foreach (MinionIdentity m in new[] { a, b, c })
@@ -249,7 +252,7 @@ namespace OniTests
             Schedule want = relax ? FindOrAdd("CompetitionRelax", Db.Get().ScheduleGroups.Recreation) : FindOrAdd("CompetitionWait", Db.Get().ScheduleGroups.Worktime);
             if (now == want) return;
             if (now != null && !now.name.StartsWith("Competition"))
-                File.AppendAllText(StateFile + ".schedules", Name(m) + "|" + now.name + "\n");
+                File.AppendAllText(StateFile + ".schedules", DupeKey(m) + "|" + now.name + "\n");
             now?.Unassign(s);
             want.Assign(s);
         }
@@ -738,7 +741,7 @@ namespace OniTests
                 Schedulable s = m.GetComponent<Schedulable>();
                 Schedule now = ScheduleManager.Instance.GetSchedule(s);
                 if (now == null || !now.name.StartsWith("Competition")) continue;
-                Schedule want = back.TryGetValue(Name(m), out string n) ? ScheduleManager.Instance.GetSchedules().FirstOrDefault(x => x.name == n) : null;
+                Schedule want = back.TryGetValue(DupeKey(m), out string n) ? ScheduleManager.Instance.GetSchedules().FirstOrDefault(x => x.name == n) : null;
                 want ??= ScheduleManager.Instance.GetSchedules().FirstOrDefault(x => !x.name.StartsWith("Competition"));
                 now.Unassign(s);
                 want?.Assign(s);
@@ -747,6 +750,7 @@ namespace OniTests
                 ScheduleManager.Instance.DeleteSchedule(s);
             if (File.Exists(file)) File.Delete(file);
             o.Append("  schedules back, ties none\n");
+            RestoreLife("CompetitionTest", o);
         }
     }
 }

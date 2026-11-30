@@ -1,14 +1,19 @@
 // In-game lab for Dupe Life, run with the toolbox's harness from the repository root (<toolbox>\harness\oniprobe.ps1):
 //   oniprobe.ps1 start -Background
 //   oniprobe.ps1 test tests\DupeLifeLab.cs OniTests.DupeLifeLab.Run "check;natural:120" -Background
+// The long natural run in calls that each stay well within the harness's 120 s (the game runs about one game second a
+// real second in the background): "check;natural:begin;natural:more:40", "natural:more:40", "natural:more:40;natural:end:120".
 // Steps (';'-separated):
 //   check          ledger on the colony, no morale effect registered, no Shared Quarters room type, default options (a year of 50 cycles)
 //   natural:<s>    run the game <s> game seconds untouched and report what the real hooks recorded
+//   natural:begin  note the ledger for a natural run split over several calls (state folder);  natural:more:<s>  run
+//                  <s> more game seconds of it;  natural:end:<s>  at least <s> game seconds ran since begin: the same
+//                  report and check as natural:<s>
 //   find; carve    a 14x7 sealed room near the colony (origin kept in the state folder; carve moves on from a site
 //                  holding world-gen objects)
 //   room           two Comfy Beds and two crown mouldings in it; checks the room is a Luxury Barracks
 //   decor          only the mouldings (a room built by an older version of this step)
-//   stage          the first three Duplicants (by name): A+B partners, B+C friends, A+C rivals, C's print day today
+//   stage          the first three non-Bionic Duplicants (by name): A+B partners, B+C friends, A+C rivals, C's print day today
 //   sleep          A and B on an all-sleep schedule in the room's beds until both sleep; both slept near their partner (a Company event)
 //   moments        the pair moments added in M1, through their hooks: a noise from awake C wakes B (a sneeze); a noise
 //                  from sleeping A (after "sleep") wakes B (a snore, a highlight); a Stinky puff from C reaches B beside
@@ -30,6 +35,7 @@
 //   oldsave        after loading a save made with Shared Quarters (TestLab.Load DupeLife_OldSQ, made by the old build with
 //                  "find;carve;room;stage;sleep;save:DupeLife_OldSQ"): the lab room is a Luxury Barracks, the ties are kept,
 //                  and the effects saved under the old GravitasRel_ ids are gone (unknown effect ids are skipped on load)
+//   cleanup        Dupe Life's state as it was before the test (TestLab.SaveLife, tests/LabSites.cs)
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -56,6 +62,7 @@ namespace OniTests
         public static IEnumerator Run(string arg, StringBuilder o)
         {
             Report r = new Report("Dupe Life lab " + arg, o);
+            SaveLife("DupeLifeLab", o, arg);
             LoadLab();
             foreach (string raw in arg.Split(';'))
             {
@@ -68,8 +75,15 @@ namespace OniTests
                 {
                     switch (p[0])
                     {
+                        case "keep": break;
+                        case "cleanup": RestoreLife("DupeLifeLab", o); break;
                         case "check": Check(o, r); break;
-                        case "natural": e = Natural(F(p[1]), o, r); break;
+                        case "natural":
+                            if (p[1] == "begin") NaturalBegin(o);
+                            else if (p[1] == "more") e = NaturalMore(F(p[2]), o, r);
+                            else if (p[1] == "end") NaturalEnd(F(p[2]), o, r);
+                            else e = Natural(F(p[1]), o, r);
+                            break;
                         case "find": e = FindLab(o, r); break;
                         case "carve": e = CarveLab(o, r); break;
                         case "room": e = Room(o, r); break;
@@ -131,7 +145,9 @@ namespace OniTests
             r.Summary();
         }
 
-        private static List<MinionIdentity> Dupes() => Kit.Dupes().OrderBy(m => m.GetProperName()).ToList();
+        // Bionic Duplicants have no stamina and do not sleep: the steps work on the others (a Bionic may be in the colony
+        // from an earlier test).
+        private static List<MinionIdentity> Dupes() => Kit.Dupes().Where(m => !m.HasTag(GameTags.Minions.Models.Bionic)).OrderBy(m => m.GetProperName()).ToList();
 
         private static void Check(StringBuilder o, Report r)
         {
@@ -179,6 +195,37 @@ namespace OniTests
             yield return RunFor(seconds, 3);
             float moodAfter = l.Pairs.Sum(p => Mathf.Abs(p.Mood));
             o.Append("  pairs ").Append(pairsBefore).Append(" -> ").Append(l.Pairs.Count).Append(", |mood| sum ").Append(K(moodBefore)).Append(" -> ").Append(K(moodAfter)).Append('\n');
+            r.Check(l.Pairs.Count > 0, "the colony's own chats, meals or breaks created pairs");
+            Report(o);
+        }
+
+        private static string NaturalFile => Path.Combine(Kit.StateDir, "dupelife-natural.txt");
+
+        private static void NaturalBegin(StringBuilder o)
+        {
+            SocialLedger l = SocialLedger.Instance;
+            float mood = l.Pairs.Sum(p => Mathf.Abs(p.Mood));
+            File.WriteAllText(NaturalFile, K(GameClock.Instance.GetTime()) + "|" + l.Pairs.Count + "|" + K(mood));
+            o.Append("  natural run begins at ").Append(K(GameClock.Instance.GetTime())).Append('\n');
+        }
+
+        private static IEnumerator NaturalMore(float seconds, StringBuilder o, Report r)
+        {
+            float t0 = GameClock.Instance.GetTime();
+            yield return RunFor(seconds, 3);
+            r.AtLeast(seconds, GameClock.Instance.GetTime() - t0, "game seconds run");
+            if (File.Exists(NaturalFile))
+                o.Append("  natural run: ").Append(K(GameClock.Instance.GetTime() - F(File.ReadAllText(NaturalFile).Split('|')[0]))).Append(" game s so far").Append('\n');
+        }
+
+        private static void NaturalEnd(float seconds, StringBuilder o, Report r)
+        {
+            if (!r.Require(File.Exists(NaturalFile), "natural:begin ran first")) return;
+            string[] v = File.ReadAllText(NaturalFile).Split('|');
+            File.Delete(NaturalFile);
+            SocialLedger l = SocialLedger.Instance;
+            r.AtLeast(seconds, GameClock.Instance.GetTime() - F(v[0]), "game seconds run untouched since natural:begin");
+            o.Append("  pairs ").Append(v[1]).Append(" -> ").Append(l.Pairs.Count).Append(", |mood| sum ").Append(v[2]).Append(" -> ").Append(K(l.Pairs.Sum(p => Mathf.Abs(p.Mood)))).Append('\n');
             r.Check(l.Pairs.Count > 0, "the colony's own chats, meals or breaks created pairs");
             Report(o);
         }

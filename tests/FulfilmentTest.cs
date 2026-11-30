@@ -11,7 +11,8 @@
 //              every Duplicant carries the attribute and follows two different tracks; "I choose" by default
 //   assign     track A is the best work track, B the best lifestyle track, never the same; a fresh record picks the
 //              same two; days of other events change nothing before the review; at the review a work track less than 4
-//              ahead of A is not taken, one 4 ahead replaces A (B stays) and the dropped track's perks stop
+//              ahead of A is not taken, one 4 ahead replaces A (B stays, unless a lifestyle track, A's old one among
+//              them, is then 4 ahead of it) and the dropped track's perks stop
 //   spread     five colonies of 30 (one per personality, a fixed set the game's generator printed once): each track
 //              followed by 3 to 15 in every colony and by 20 to 40 % over all five
 //   roll:<n>   n colonies rolled afresh: each track's spread per colony and share, and five colonies as set lines
@@ -37,7 +38,8 @@
 //   off        (Fulfilment off at load) no perk or Thriving in the Db or on the Duplicant, no tag, no Dupe Life trait id;
 //              the record keeps its tracks and chosen perks
 //   back       (on again) the perks and Thriving are back
-//   cleanup    the record reset, the order back to "I choose"
+//   cleanup    the record reset, the order back to "I choose"; Dupe Life's state as before the test
+//              (TestLab.SaveLife, tests/LabSites.cs)
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -56,6 +58,7 @@ namespace OniTests
         public static IEnumerator Run(string arg, StringBuilder o)
         {
             Report r = new Report("Fulfilment " + arg, o);
+            SaveLife("FulfilmentTest", o, arg);
             foreach (string raw in arg.Split(';'))
             {
                 string step = raw.Trim();
@@ -87,6 +90,7 @@ namespace OniTests
                         case "save": o.Append("  saved ").Append(SaveLoader.Instance.Save(Kit.SaveDir + p[1] + ".sav", false, false)).Append('\n'); break;
                         case "off": Off(m, rec, r); break;
                         case "back": Back(m, rec, r); break;
+                        case "keep": break;
                         case "cleanup": Cleanup(rec, o); break;
                         default: r.Check(false, "known step " + p[0]); break;
                     }
@@ -181,9 +185,15 @@ namespace OniTests
             rec.ReviewForTest();
             r.Check(rec.Follows(a) && !rec.Follows(outside), "a work track 3.5 ahead is not taken", "need " + K(need));
             rec.SetActivityForTest(outside, (need + 0.5f) / LifeRecord.ActivityWeight);
+            // The same review then weighs track B against the lifestyle tracks, A's old track now among them: B stays
+            // unless one is 4 ahead (a Duplicant whose old work track is also its best lifestyle by that much).
+            p = rec.Profile();
+            LifeTrack bestB = TrackPicker.BestLifestyle(p, outside);
+            LifeTrack wantB = bestB != b && TrackPicker.LifestyleScore(p, bestB) >= TrackPicker.LifestyleScore(p, b) + LifeRecord.ReplaceMargin ? bestB : b;
             rec.ReviewForTest();
             o.Append("  after review: ").Append(rec.TrackA).Append(" + ").Append(rec.TrackB).Append('\n');
-            r.Check(rec.TrackA == outside && rec.TrackB == b, "one 4.5 ahead replaces track A; the lifestyle track stays");
+            r.Check(rec.TrackA == outside, "one 4.5 ahead replaces track A", rec.TrackA.ToString());
+            r.Equal(wantB, rec.TrackB, wantB == b ? "the lifestyle track stays" : "the lifestyle track: the freed one, 4 ahead");
             r.Check(!rec.HoldsPerk(a, 0), "the dropped track holds no perk");
             r.Near(40f, rec.TrackValue(a), 0.001f, "the dropped track keeps its value");
             rec.ResetForTest();
@@ -841,6 +851,7 @@ namespace OniTests
             rec.ResetForTest();
             LifeColony.SetChooseForMe(false);
             o.Append("  record reset\n");
+            RestoreLife("FulfilmentTest", o);
         }
     }
 }

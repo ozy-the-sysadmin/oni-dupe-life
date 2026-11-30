@@ -1,6 +1,8 @@
 // A Duplicant's days and the Social need (milestones M2, M3), run with the toolbox's harness from the repository root
 // (the oniprobe MCP tools, or <toolbox>\harness\oniprobe.ps1):
 //   test tests\LifeTest.cs  arg "check;scorer;likes;social;natural:60;newday"
+// In the full suite (tests/README.md), within the harness's 120 s per call: "check;scorer;likes;social",
+// "natural:begin;natural:more:50", "natural:more:50;natural:end", "newday;cleanup".
 // The scorer steps work on the first Duplicant (by name), paused, through the record's real entry points (effects
 // added, game events triggered on the Duplicant) and end each day with CloseDay, the NewDay roll's own call. They
 // leave that Duplicant's record full of test days.
@@ -16,8 +18,13 @@
 //              lonely (not two) and the next day end a Lonely day; chats, greetings and a shared meal fill the need back
 //              over 30 and the loneliness goes; no morale effect at any point
 //   natural:<s> run <s> game seconds and print what each Duplicant's day holds (the real hooks at work)
-//   newday     the clock jumped to 10 s before the cycle ends, run into the next cycle: every record closed its day
-//              (one more history entry, today's list restarted)
+//   natural:begin  note each Duplicant's day for a natural run over several calls (chats and the like come at random:
+//              a minute of a small colony may hold none);  natural:more:<s>  run until a Duplicant's day gained an event
+//              since begin, at most <s> game seconds;  natural:end  one did: what each day holds, as natural:<s>
+//   newday     every record's day begun (a record that met nothing since the load has none yet), the clock jumped to
+//              10 s before the cycle ends, run into the next cycle: every record closed its day (one more history
+//              entry, today's list restarted)
+//   cleanup    Dupe Life's state as it was before the test (TestLab.SaveLife, tests/LabSites.cs)
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -39,6 +46,7 @@ namespace OniTests
         public static IEnumerator Run(string arg, StringBuilder o)
         {
             Report r = new Report("Life " + arg, o);
+            SaveLife("LifeTest", o, arg);
             foreach (string raw in arg.Split(';'))
             {
                 string step = raw.Trim();
@@ -50,11 +58,18 @@ namespace OniTests
                 {
                     switch (p[0])
                     {
+                        case "keep": break;
+                        case "cleanup": RestoreLife("LifeTest", o); break;
                         case "check": Check(o, r); break;
                         case "scorer": Scorer(o, r); break;
                         case "likes": Likes(r); break;
                         case "social": Social(o, r); break;
-                        case "natural": e = Natural(F(p[1]), o, r); break;
+                        case "natural":
+                            if (p[1] == "begin") NaturalBegin(o);
+                            else if (p[1] == "more") e = NaturalMore(F(p[2]), o, r);
+                            else if (p[1] == "end") NaturalEnd(o, r);
+                            else e = Natural(F(p[1]), o, r);
+                            break;
                         case "newday": e = NewDay(o, r); break;
                         default: r.Check(false, "known step " + p[0]); break;
                     }
@@ -271,10 +286,57 @@ namespace OniTests
             r.Check(withEvents > 0, "the real hooks recorded events");
         }
 
+        private static string NaturalFile => System.IO.Path.Combine(Kit.StateDir, "life-natural.txt");
+
+        /// <summary>Each Duplicant's instance id, day and number of today's events, as noted by natural:begin.</summary>
+        private static Dictionary<int, int[]> NaturalNoted() => System.IO.File.Exists(NaturalFile)
+            ? System.IO.File.ReadAllLines(NaturalFile).Select(l => l.Split('|').Select(int.Parse).ToArray()).ToDictionary(v => v[0], v => new[] { v[1], v[2] })
+            : null;
+
+        /// <summary>A Duplicant's day gained an event since natural:begin (or a new day began with one).</summary>
+        private static bool NaturalEvents(Dictionary<int, int[]> noted) => Dupes().Any(m =>
+        {
+            LifeRecord rec = m.GetComponent<LifeRecord>();
+            return noted.TryGetValue(SocialLedger.IdOf(m), out int[] v) ? rec.Day != v[0] ? rec.TodayRaw.Count > 0 : rec.TodayRaw.Count > v[1] : rec.TodayRaw.Count > 0;
+        });
+
+        private static void NaturalBegin(StringBuilder o)
+        {
+            System.IO.File.WriteAllLines(NaturalFile, Dupes().Select(m => SocialLedger.IdOf(m) + "|" + m.GetComponent<LifeRecord>().Day + "|" + m.GetComponent<LifeRecord>().TodayRaw.Count).ToArray());
+            o.Append("  natural run begins at ").Append(K(GameClock.Instance.GetTime())).Append('\n');
+        }
+
+        private static IEnumerator NaturalMore(float seconds, StringBuilder o, Report r)
+        {
+            Dictionary<int, int[]> noted = NaturalNoted();
+            if (!r.Require(noted != null, "natural:begin ran first")) yield break;
+            float t0 = GameClock.Instance.GetTime();
+            bool[] ok = new bool[1];
+            yield return RunUntil(() => NaturalEvents(noted), seconds, ok, null, 3);
+            o.Append("  ran ").Append(K(GameClock.Instance.GetTime() - t0)).Append(" game s").Append(ok[0] ? ": an event recorded" : "").Append('\n');
+        }
+
+        private static void NaturalEnd(StringBuilder o, Report r)
+        {
+            Dictionary<int, int[]> noted = NaturalNoted();
+            if (!r.Require(noted != null, "natural:begin ran first")) return;
+            System.IO.File.Delete(NaturalFile);
+            foreach (MinionIdentity m in Dupes())
+            {
+                LifeRecord rec = m.GetComponent<LifeRecord>();
+                o.Append("  ").Append(m.GetProperName()).Append(" day ").Append(rec.Day).Append(" score ").Append(K(rec.TodayScore))
+                    .Append(" need ").Append(K(rec.Social)).Append(": ").Append(Day(rec)).Append('\n');
+            }
+            r.Check(NaturalEvents(noted), "the real hooks recorded events");
+        }
+
         private static IEnumerator NewDay(StringBuilder o, Report r)
         {
             List<MinionIdentity> d = Dupes();
             int cycle = GameClock.Instance.GetCycle();
+            // A record that has met nothing since the save loaded has no day to close yet (day -1, begun by its first
+            // event): every record begins today first, so each has a day for the new cycle to close.
+            foreach (MinionIdentity m in d) m.GetComponent<LifeRecord>().RollIfNewDay();
             Dictionary<MinionIdentity, int> history = d.ToDictionary(m => m, m => m.GetComponent<LifeRecord>().History.Count);
             Dictionary<MinionIdentity, string> days = d.ToDictionary(m => m, m => Day(m.GetComponent<LifeRecord>()));
             // The clock jumps to 10 s before the cycle ends (a background game runs too slowly to wait out a cycle).

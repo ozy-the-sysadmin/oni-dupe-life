@@ -11,6 +11,7 @@
 //                  a vanilla tab; a Duplicant again shows it; a Bionic shows no Calories
 //   show           select the first Duplicant, open Life, pause (for a screenshot)
 //   scale:<f>      sets the game's UI scale (every KCanvasScaler; not saved)
+//   cleanup        Dupe Life's state as it was before the test (TestLab.SaveLife, tests/LabSites.cs)
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -29,6 +30,7 @@ namespace OniTests
         public static IEnumerator Run(string arg, StringBuilder o)
         {
             Report r = new Report("Tabs " + arg, o);
+            SaveLife("TabsTest", o, arg);
             foreach (string raw in arg.Split(';'))
             {
                 string step = raw.Trim();
@@ -40,6 +42,8 @@ namespace OniTests
                 {
                     switch (p[0])
                     {
+                        case "keep": break;
+                        case "cleanup": RestoreLife("TabsTest", o); break;
                         case "check": e = Check(o, r); break;
                         case "show": e = Show(r); break;
                         case "scale": e = Scale(p[1]); break;

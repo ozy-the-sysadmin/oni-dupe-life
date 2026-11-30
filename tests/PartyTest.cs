@@ -1,19 +1,23 @@
 // Planned events (milestone M11), run with the toolbox's harness from the repository root (<toolbox>\harness\oniprobe.ps1):
-//   test tests\PartyTest.cs  arg "setup;plan;bake;party;end", then "berry", then "orders;memorial;cleanup"
-// (three calls: each stays within the harness's 120 s per test call)
+//   test tests\PartyTest.cs  arg "setup;plan;bake", "tiers;party;end", "berry", "berrytiers;berryparty",
+//   "orders;nodlc", "memorial;cleanup"
+// (six calls, each well within the harness's 120 s per test call; every step prints its real time). A step that plans
+// its own events first removes any plan, cake, regular party or party bonus an earlier step or run left (one that failed
+// or timed out), so a failure does not carry over.
 // and for screenshots (also at scale 1.35 and in a 1280x800 session):
 //   arg "setup;posecalendar;showcolony"  then screenshot;  arg "showplan"  then screenshot;
-//   arg "setup;plan;bake;partynow"       then screenshot (a party in progress)
-// On a small save, setup prints Duplicants up to four, and "memorial" kills one: do not save afterwards.
+//   arg "setup;plan;bake", then "tiers;partynow"  then screenshot (a party in progress)
+// On a small save, setup prints Duplicants up to four, and "memorial" prints one more to die: do not save afterwards.
 // Steps (';'-separated):
 //   setup       a sealed Recreation Room (20x7 with walls: a Beach Chair and a Crown Moulding) at the first empty site;
 //               the first four non-Bionic Duplicants by name (A, B, C, D) inside on an all-Work schedule with every
-//               chore group allowed; A and B friends, C and D partners; 40 Mush Bars on the floor
+//               chore group allowed; A and B friends, C and D partners, their Dupe Life records fresh; no plans; 40
+//               Mush Bars on the floor
 //   plan        the calendar's first day opens "Plan an event" for today; Party in this room is planned through the
 //               window ("Plan it"); opened again it shows that party ("Save", "Call off"); a dinner for C and D two
 //               cycles on is planned and called off again through the window
-//   bake        the cake appears in the room, the four fetch 30 Mush Bars and bake three tiers in work time; the cake
-//               holds 30 kg of Mush Bars and the floor 10
+//   bake        the cake appears in the room, the four fetch the Mush Bars and bake two tiers in work time
+//   tiers       (after bake) the third tier: the cake holds 30 kg of Mush Bars and the floor 10
 //   party       on an all-Recreation schedule: the cake is lit, party spots come out, guests chat and dance (Partying),
 //               all four come; each came once: "Went to a party" in their day, which feeds Company (A follows Company
 //               for the test), the game's RecentlyPartied (no morale in it); no Dupe Life or Socialized morale modifier on
@@ -22,8 +26,10 @@
 //               "· 4 came"; a celebration for A asks A and B (friends), not C
 //   berry       the kinds of cake: Mush, Berry, Dusk Cap and Frost exist (Bog Jelly with Spaced Out); with 15 Bristle
 //               Berries on the floor and 10 Mush Bars, "any available" means a Berry cake; a party planned with the
-//               Berry cake through the window bakes one (its own art, named, 15 berries in it); C, whose favourite meal is
-//               Bristle Berry, also gets the liked-food event when coming; the party ends, its berries eaten
+//               Berry cake through the window places one (its own art, named) and two tiers are baked
+//   berrytiers  (after berry) the third tier: 15 berries in it, no Mush Bars
+//   berryparty  (after berry) C, whose favourite meal is Bristle Berry, also gets the liked-food event when coming to
+//               that party; the party ends, its berries eaten
 //   orders      (a colony younger than a year has its clock moved past it first) print days Off hides them from the
 //               calendar, Friends shows them; a regular party every 5 cycles is planned 5 cycles on, its baking shown the cycle before; C and D's partnership is 50 cycles old today:
 //               the anniversary order plans their dinner; eating in the same room counts for both; the day closes with
@@ -33,8 +39,9 @@
 //               figure and no regular-party order; the calendar hides the party; the plan window offers only Dinner and
 //               does not open the hidden party; the print-day, anniversary and memorial orders stay. With the art back,
 //               the party's cake is placed.
-//   memorial    a Grave in the room; B dies: a memorial for B waits for the grave with A (B's friend) as guest; B is
-//               buried; on downtime A mourns at the grave: "Remembered a friend", the chronicle says "Memorial for B"
+//   memorial    a Grave in the room; a Duplicant E printed into it, A's friend, dies: a memorial for E waits for the
+//               grave with A as guest; E is buried; on downtime A mourns at the grave: "Remembered a friend", the
+//               chronicle says "Memorial for E"
 //   berrynow    a Berry cake party today: the cake placed, camera on it, paused
 //   pose:<kind>[:<zoom>]  three cakes of a kind (Mush, Berry, Mushroom, Frost, Jelly) in the room: just placed,
 //               mid-bake (third tier), lit; each drawn with the kind's kanim (Klei's for Mush) and that kanim's
@@ -44,7 +51,8 @@
 //   showcolony  the Colony life screen, paused;  showplan  the plan window for the party in 4 cycles
 //   partynow    the party running (schedules on Recreation), camera on the room, paused
 //   scale:<f>   the game's UI scale;  close  windows closed
-//   cleanup     plans and orders back, schedules back, ties back to none
+//   cleanup     plans and orders back, schedules back, ties back to none; Dupe Life's state as before the test
+//               (TestLab.SaveLife, tests/LabSites.cs)
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -73,12 +81,14 @@ namespace OniTests
         public static IEnumerator Run(string arg, StringBuilder o)
         {
             Report r = new Report("Party " + arg, o);
+            SaveLife("PartyTest", o, arg);
             Restore();
             foreach (string raw in arg.Split(';'))
             {
                 string step = raw.Trim();
                 if (step.Length == 0) continue;
                 o.Append("> ").Append(step).Append('\n');
+                float stepStart = Time.realtimeSinceStartup;
                 string[] p = step.Split(':');
                 IEnumerator e = null;
                 try
@@ -88,11 +98,14 @@ namespace OniTests
                         case "setup": e = Setup(o, r); break;
                         case "plan": e = Plan(o, r); break;
                         case "bake": e = Bake(o, r); break;
+                        case "tiers": e = Tiers(o, r); break;
                         case "party": e = Party(o, r, true); break;
                         case "partynow": e = Party(o, r, false); break;
                         case "end": e = End(o, r); break;
                         case "orders": e = Orders(o, r); break;
                         case "berry": e = Berry(o, r); break;
+                        case "berrytiers": e = BerryTiers(o, r); break;
+                        case "berryparty": e = BerryParty(o, r); break;
                         case "berrynow": e = BerryNow(o, r); break;
                         case "memorial": e = Memorial(o, r); break;
                         case "nodlc": e = NoDlc(o, r); break;
@@ -102,6 +115,7 @@ namespace OniTests
                         case "pose": e = Pose(o, r, p[1], p.Length > 2 ? float.Parse(p[2], CultureInfo.InvariantCulture) : 6f); break;
                         case "scale": e = Scale(p[1]); break;
                         case "close": e = Close(); break;
+                        case "keep": break;
                         case "cleanup": Cleanup(o); break;
                         default: r.Check(false, "known step " + p[0]); break;
                     }
@@ -110,22 +124,25 @@ namespace OniTests
                 {
                     r.Check(false, "step " + step, ex.ToString());
                 }
-                if (e == null) continue;
-                while (true)
+                if (e != null)
                 {
-                    object cur;
-                    try
+                    while (true)
                     {
-                        if (!e.MoveNext()) break;
-                        cur = e.Current;
+                        object cur;
+                        try
+                        {
+                            if (!e.MoveNext()) break;
+                            cur = e.Current;
+                        }
+                        catch (Exception ex)
+                        {
+                            r.Check(false, "step " + step, ex.ToString());
+                            break;
+                        }
+                        yield return cur;
                     }
-                    catch (Exception ex)
-                    {
-                        r.Check(false, "step " + step, ex.ToString());
-                        break;
-                    }
-                    yield return cur;
                 }
+                o.Append("  (").Append(K(Time.realtimeSinceStartup - stepStart)).Append(" s real)\n");
             }
             r.Summary();
         }
@@ -141,21 +158,13 @@ namespace OniTests
             if (v.Length < 6) return;
             labX = int.Parse(v[0]);
             labY = int.Parse(v[1]);
-            // Printed Duplicants may share a name: each name takes the first one not taken yet, in setup's order.
-            List<MinionIdentity> all = Kit.Dupes().Where(m => !m.HasTag(GameTags.Minions.Models.Bionic)).OrderBy(m => m.GetProperName()).ToList();
-            MinionIdentity Take(string name)
-            {
-                MinionIdentity m = all.FirstOrDefault(x => x.GetProperName() == name);
-                all.Remove(m);
-                return m;
-            }
-            a = Take(v[2]);
-            b = Take(v[3]);
-            c = Take(v[4]);
-            d = Take(v[5]);
+            a = DupeByKey(v[2]);
+            b = DupeByKey(v[3]);
+            c = DupeByKey(v[4]);
+            d = DupeByKey(v[5]);
         }
 
-        private static void WriteState() => File.WriteAllText(StateFile, labX + "|" + labY + "|" + Name(a) + "|" + Name(b) + "|" + Name(c) + "|" + Name(d));
+        private static void WriteState() => File.WriteAllText(StateFile, labX + "|" + labY + "|" + DupeKey(a) + "|" + DupeKey(b) + "|" + DupeKey(c) + "|" + DupeKey(d));
 
         private static IEnumerable<MinionIdentity> Four() => new[] { a, b, c, d }.Where(m => m != null);
 
@@ -220,6 +229,8 @@ namespace OniTests
             ClearTies();
             SetTie(a, b, Tie.Friend);
             SetTie(c, d, Tie.Partner);
+            ResetLife(a, b, c, d);
+            NoPlans();
             yield return RunFor(3f);
             Room room = LabRoom();
             r.Check(room != null && room.roomType == Db.Get().RoomTypes.RecRoom, "the lab is a Recreation Room", room == null ? "none" : room.roomType.Id);
@@ -301,7 +312,7 @@ namespace OniTests
             {
                 if (!consumer.IsPermittedByUser(g))
                 {
-                    File.AppendAllText(StateFile + ".groups", Name(m) + "|" + g.Id + "\n");
+                    File.AppendAllText(StateFile + ".groups", DupeKey(m) + "|" + g.Id + "\n");
                     consumer.SetPermittedByUser(g, true);
                 }
             }
@@ -323,7 +334,7 @@ namespace OniTests
             Schedule want = fun ? FindOrAdd("PartyFun", Db.Get().ScheduleGroups.Recreation) : FindOrAdd("PartyWork", Db.Get().ScheduleGroups.Worktime);
             if (now == want) return;
             if (now != null && !now.name.StartsWith("Party"))
-                File.AppendAllText(StateFile + ".schedules", Name(m) + "|" + now.name + "\n");
+                File.AppendAllText(StateFile + ".schedules", DupeKey(m) + "|" + now.name + "\n");
             now?.Unassign(s);
             want.Assign(s);
         }
@@ -365,7 +376,7 @@ namespace OniTests
 
         private static IEnumerator Plan(StringBuilder o, Report r)
         {
-            foreach (PlannedEvent old in Planner.Plans.ToList()) Planner.Remove(old.Id);
+            NoPlans();
             Planner.SetRegularEvery(0);
             yield return OpenColony();
             ColonyLifeScreen s = ColonyLifeScreen.Instance;
@@ -449,8 +460,15 @@ namespace OniTests
             r.Check(LifePlanner.RecRoomAt(Grid.PosToCell(cake)) == LabRoom(), "in the lab");
             o.Append("  cake at ").Append(XY(Grid.PosToCell(cake), labX, labY)).Append('\n');
             bool[] ok = new bool[1];
+            yield return BakeTo(cake, 2, o, ok);
+            r.Check(ok[0] && cake != null, "the Mush Bars fetched and two tiers baked", cake == null ? "cake gone" : cake.TiersDone + " tiers");
+        }
+
+        /// <summary>Runs the game until the cake has <paramref name="tiers"/> tiers (3: ready), printing each tier's time.</summary>
+        private static IEnumerator BakeTo(DupeLifeCake cake, int tiers, StringBuilder o, bool[] ok)
+        {
             int lastTier = -1;
-            yield return RunUntil(() => cake == null || cake.Ready, 900f, ok, () =>
+            yield return RunUntil(() => cake == null || (tiers >= 3 ? cake.Ready : cake.TiersDone >= tiers), 600f, ok, () =>
             {
                 if (cake != null && cake.TiersDone != lastTier)
                 {
@@ -459,7 +477,17 @@ namespace OniTests
                 }
                 FreshAir();
             }, 3);
-            if (!r.Require(ok[0] && cake != null, "three tiers baked", cake == null ? "cake gone" : cake.TiersDone + " tiers")) yield break;
+            ok[0] &= cake != null;
+        }
+
+        private static IEnumerator Tiers(StringBuilder o, Report r)
+        {
+            PlannedEvent party = Planner.Plans.FirstOrDefault(x => x.Kind == EventKind.Party && !x.Standing);
+            DupeLifeCake cake = party != null ? Planner.CakeOf(party.Id) : null;
+            if (!r.Require(cake != null, "a cake being baked (run the bake step first)")) yield break;
+            bool[] ok = new bool[1];
+            yield return BakeTo(cake, 3, o, ok);
+            if (!r.Require(ok[0], "three tiers baked", cake == null ? "cake gone" : cake.TiersDone + " tiers")) yield break;
             Storage storage = cake.GetComponent<Storage>();
             r.Near(30f, storage.GetMassAvailable(MushBarConfig.ID.ToTag()), 0.01f, "the cake holds 30 kg of Mush Bars");
             r.Near(10f, MushBarsInLab(), 0.01f, "10 left on the floor");
@@ -525,7 +553,9 @@ namespace OniTests
                 List<string> now = MoraleSources(m);
                 List<string> added = now.Except(moraleBefore[m]).ToList();
                 o.Append("  ").Append(Name(m)).Append(" morale sources added: ").Append(string.Join(", ", added.ToArray())).Append('\n');
-                r.Check(!now.Any(x => x.StartsWith("DupeLife") || x.Contains("Socialized") || x.Contains(recently.Name)), Name(m) + ": no party morale");
+                // Socialized may be left from a water cooler before the party (another test, or the colony): only what the party added counts.
+                r.Check(!now.Any(x => x.StartsWith("DupeLife")) && !added.Any(x => x.Contains("Socialized") || x.Contains(recently.Name)), Name(m) + ": no party morale",
+                    string.Join(", ", now.ToArray()));
             }
             // A second party within five cycles: no second bonus.
             r.Check(!Planner.BonusDue(SocialLedger.IdOf(a), SocialLedger.Cycle + 4), "no second party bonus within 5 cycles");
@@ -596,7 +626,7 @@ namespace OniTests
             for (int i = 0; i < LifeRecord.MinTimesForLike + 2; i++) rc.NoteMeal("PrickleFruit", 0, true);
             r.Equal("PrickleFruit", rc.FavouriteMeal?.Id, "C's favourite meal: Bristle Berry");
 
-            foreach (PlannedEvent old in Planner.Plans.ToList()) Planner.Remove(old.Id);
+            NoPlans();
             yield return OpenColony();
             ColonyLifeScreen s = ColonyLifeScreen.Instance;
             Click(s.days[0].Root.transform);
@@ -623,13 +653,31 @@ namespace OniTests
             r.Equal(DupeLife.Text.CakeBerry.ToString(), cake.GetProperName(), "named Berry cake");
             r.Equal("dupelife_cake_berry_kanim", cake.GetComponent<KBatchedAnimController>().AnimFiles[0].name, "drawn with the Berry cake's own art");
             bool[] ok = new bool[1];
-            yield return RunUntil(() => cake == null || cake.Ready, 900f, ok, FreshAir, 3);
-            if (!r.Require(ok[0] && cake != null, "baked")) yield break;
+            yield return BakeTo(cake, 2, o, ok);
+            r.Check(ok[0], "the berries fetched and two tiers baked", cake == null ? "cake gone" : cake.TiersDone + " tiers");
+        }
+
+        private static IEnumerator BerryTiers(StringBuilder o, Report r)
+        {
+            PlannedEvent party = Planner.Plans.FirstOrDefault(x => x.Kind == EventKind.Party && x.Cake == "Berry");
+            DupeLifeCake cake = party != null ? Planner.CakeOf(party.Id) : null;
+            if (!r.Require(cake != null, "a Berry cake being baked (run the berry step first)")) yield break;
+            bool[] ok = new bool[1];
+            yield return BakeTo(cake, 3, o, ok);
+            if (!r.Require(ok[0], "baked")) yield break;
             r.Near(15f, cake.GetComponent<Storage>().GetAmountAvailable(new Tag("PrickleFruit")), 0.01f, "15 Bristle Berries in it");
             r.Near(0f, cake.GetComponent<Storage>().GetAmountAvailable(MushBarConfig.ID.ToTag()), 0.01f, "no Mush Bars");
+        }
 
-            // Bonus timers from the first party would hide the liked-food event: a later day for this party.
+        private static IEnumerator BerryParty(StringBuilder o, Report r)
+        {
             LifePlanner pl = Planner;
+            PlannedEvent party = pl.Plans.FirstOrDefault(x => x.Kind == EventKind.Party && x.Cake == "Berry");
+            DupeLifeCake cake = party != null ? pl.CakeOf(party.Id) : null;
+            if (!r.Require(cake != null && cake.Ready, "a baked Berry cake (run the berry step first)")) yield break;
+            LifeRecord rc = LifeRecord.Of(c);
+            bool[] ok = new bool[1];
+            // Bonus timers from the first party would hide the liked-food event: a later day for this party.
             foreach (MinionIdentity m in Four())
             {
                 SetSchedule(m, true);
@@ -648,12 +696,26 @@ namespace OniTests
             pl.CloseDayForTest();
             yield return Kit.Frames(3);
             r.Check(pl.CakeOf(id) == null, "the cake is eaten");
+            pl.Remove(id);
             foreach (MinionIdentity m in Four()) SetSchedule(m, false);
+        }
+
+        /// <summary>
+        /// No plan, cake, regular party or party bonus left by an earlier step or run (one that failed or timed out before
+        /// its end): steps that plan their own events start from none.
+        /// </summary>
+        private static void NoPlans()
+        {
+            LifePlanner pl = Planner;
+            foreach (PlannedEvent old in pl.Plans.ToList()) pl.Remove(old.Id);
+            foreach (DupeLifeCake stray in DupeLifeCake.Live.ToList()) stray.Remove();
+            pl.SetRegularEvery(0);
+            ClearBonus(pl);
         }
 
         private static IEnumerator BerryNow(StringBuilder o, Report r)
         {
-            foreach (PlannedEvent old in Planner.Plans.ToList()) Planner.Remove(old.Id);
+            NoPlans();
             PlannedEvent party = Planner.Add(EventKind.Party, SocialLedger.Cycle);
             party.Cell = LifePlanner.CellIn(LabRoom());
             party.Cake = "Berry";
@@ -676,6 +738,7 @@ namespace OniTests
 
         private static IEnumerator Orders(StringBuilder o, Report r)
         {
+            NoPlans();
             LifePlanner pl = Planner;
             int year = DupeLife.Core.Options.Instance.YearCycles;
             if (SocialLedger.Cycle <= year)
@@ -746,7 +809,7 @@ namespace OniTests
         private static IEnumerator NoDlc(StringBuilder o, Report r)
         {
             LifePlanner pl = Planner;
-            foreach (PlannedEvent old in pl.Plans.ToList()) pl.Remove(old.Id);
+            NoPlans();
             pl.SetRegularEvery(0);
             int today = SocialLedger.Cycle;
             LifePlanner.CakeArtForTest = false;
@@ -802,18 +865,24 @@ namespace OniTests
 
         private static IEnumerator Memorial(StringBuilder o, Report r)
         {
+            NoPlans();
             LifePlanner pl = Planner;
             pl.SetMemorials(GuestOrder.Friends);
-            // The clock may have moved (orders): the friendship is set again, fresh.
-            SetTie(a, b, Tie.Friend);
+            // The one who dies is printed for it, so the colony keeps its Duplicants for the tests that follow.
+            GameObject printed = new MinionStartingStats(GameTags.Minions.Models.Standard, false).Deliver(Grid.CellToPosCBC(L(8, 1), Grid.SceneLayer.Move));
+            yield return Kit.Frames(10);
+            MinionIdentity e = printed != null ? printed.GetComponent<MinionIdentity>() : null;
+            if (!r.Require(e != null, "a Duplicant printed to die (E)")) yield break;
+            o.Append("  E=").Append(Name(e)).Append('\n');
+            SetTie(a, e, Tie.Friend);
             GameObject grave = Build("Grave", L(11, 1), o, "grave");
             if (!r.Require(grave != null, "a grave")) yield break;
-            string dead = Name(b);
+            string dead = Name(e);
             int friend = SocialLedger.IdOf(a);
-            DeathMonitor.Instance death = b.GetSMI<DeathMonitor.Instance>();
+            DeathMonitor.Instance death = e.GetSMI<DeathMonitor.Instance>();
             death.Kill(Db.Get().Deaths.Generic);
             // The death plays out as a chore: it waits for the chore the Duplicant is in.
-            b.GetComponent<ChoreDriver>().StopChore();
+            e.GetComponent<ChoreDriver>().StopChore();
             bool[] died = new bool[1];
             yield return RunUntil(() => death.IsDead(), 120f, died);
             if (!r.Require(died[0], dead + " died")) yield break;
@@ -850,7 +919,7 @@ namespace OniTests
         {
             LifePlanner pl = Planner;
             int today = SocialLedger.Cycle;
-            foreach (PlannedEvent old in pl.Plans.ToList()) pl.Remove(old.Id);
+            NoPlans();
             pl.SetPrintDays(GuestOrder.Friends);
             pl.SetAnniversaries(true);
             pl.SetMemorials(GuestOrder.Friends);
@@ -895,7 +964,7 @@ namespace OniTests
         {
             CakeVariant kind = CakeVariants.Find(kindId);
             if (!r.Require(kind != null && kind.Exists, kindId + ": a kind of cake in this game")) yield break;
-            foreach (PlannedEvent old in Planner.Plans.ToList()) Planner.Remove(old.Id);
+            NoPlans();
             foreach (DupeLifeCake stray in DupeLifeCake.Live.ToList()) stray.Remove();
             PlannedEvent party = Planner.Add(EventKind.Party, SocialLedger.Cycle + 3);
             party.Cell = L(12, 1);
@@ -965,7 +1034,7 @@ namespace OniTests
                 foreach (string line in File.ReadAllLines(schedules))
                 {
                     string[] v = line.Split('|');
-                    MinionIdentity m = Kit.Dupes().FirstOrDefault(x => x.GetProperName() == v[0]);
+                    MinionIdentity m = DupeByKey(v[0]);
                     Schedule s = ScheduleManager.Instance.GetSchedules().FirstOrDefault(x => x.name == v[1]);
                     if (m == null || s == null) continue;
                     Schedulable sch = m.GetComponent<Schedulable>();
@@ -985,13 +1054,14 @@ namespace OniTests
                 foreach (string line in File.ReadAllLines(groups))
                 {
                     string[] v = line.Split('|');
-                    MinionIdentity m = Kit.Dupes().FirstOrDefault(x => x.GetProperName() == v[0]);
+                    MinionIdentity m = DupeByKey(v[0]);
                     ChoreGroup g = Db.Get().ChoreGroups.TryGet(v[1]);
                     if (m != null && g != null) m.GetComponent<ChoreConsumer>().SetPermittedByUser(g, false);
                 }
                 File.Delete(groups);
             }
             o.Append("  cleaned up\n");
+            RestoreLife("PartyTest", o);
         }
     }
 }
