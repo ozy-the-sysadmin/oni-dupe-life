@@ -20,10 +20,10 @@
 //                  Beds: a Private Bedroom; B's bed given to C (not A's partner): a Luxury Barracks; back to B: Private
 //                  again; the partnership ends: Luxury Barracks; it forms again: Private Bedroom
 //   wake           their schedules back
-//   bio:<i>        select Duplicant i (by name), open the Bio tab, scroll to the social section
+//   life:<i>       select Duplicant i (by name), open the Life tab, scroll to the Relationships section
 //   status:<i>     select Duplicant i, open the Status tab (effects), scroll down
-//   tips           the tooltips of the shown social rows (hover cards need a real mouse)
-//   log            open the social log
+//   tips           the tooltips of the shown relationship cards (hover cards need a real mouse)
+//   log            open the Colony life screen
 //   rooms          room overlay over the lab
 //   close          close dialogs, deselect, overlay off
 //   run:<s>        run <s> game seconds
@@ -84,14 +84,14 @@ namespace OniTests
                         case "moments": e = NewMoments(o, r); break;
                         case "ties": e = Ties(o, r); break;
                         case "partnerroom": e = PartnerRoom(o, r); break;
-                        case "bio": e = Bio(int.Parse(p[1]), o, r); break;
+                        case "life": e = LifeTab(int.Parse(p[1]), o, r); break;
                         case "status": e = StatusTab(int.Parse(p[1]), o); break;
                         case "tips":
-                            foreach (DetailLabel label in DetailsScreen.Instance.GetComponentsInChildren<DetailLabel>())
-                                if (label.gameObject.name.StartsWith("rel"))
-                                    o.Append("  [").Append(label.label.text).Append("]").AppendLine().Append(label.toolTip.multiStringCount > 0 ? label.toolTip.GetMultiString(0) : "").AppendLine().AppendLine();
+                            foreach (DupeLife.Ui.LifePanel.RelCard card in DetailsScreen.Instance.GetComponentsInChildren<DupeLife.Ui.LifePanel>().SelectMany(x => x.cards))
+                                if (card.Root.activeInHierarchy)
+                                    o.Append("  [").Append(card.Name.text).Append("]").AppendLine().Append(card.Root.GetComponent<ToolTip>().OnToolTip()).AppendLine().AppendLine();
                             break;
-                        case "log": DupeLife.Ui.SocialLogDialog.Open(); e = Kit.Frames(10); break;
+                        case "log": r.Check(DupeLife.Ui.ColonyLifeMenu.Open(), "Colony life opens"); e = Kit.Frames(10); break;
                         case "rooms": e = RoomsOverlay(); break;
                         case "close": e = Close(); break;
                         case "run": e = RunFor(F(p[1])); break;
@@ -580,19 +580,18 @@ namespace OniTests
 
         // ---- Views ----
 
-        private static IEnumerator Bio(int index, StringBuilder o, Report r)
+        private static IEnumerator LifeTab(int index, StringBuilder o, Report r)
         {
             MinionIdentity m = Dupes()[index];
             Kit.Focus(m.gameObject);
             Kit.Select(m.gameObject);
             yield return Kit.Frames(5);
-            DetailsScreen.Instance.tabHeader.TryChangeTab("PERSONALITY");
+            DetailsScreen.Instance.tabHeader.TryChangeTab(DupeLife.Ui.DupeTabs.LifeId);
             yield return Kit.RealSeconds(1.5f);
-            MinionPersonalityPanel panel = DetailsScreen.Instance.GetComponentInChildren<MinionPersonalityPanel>(true);
-            List<string> texts = Kit.Texts(panel.gameObject);
-            int at = texts.FindIndex(t => t == Text_SectionTitle());
-            o.Append("  bio texts after the section: ").Append(at < 0 ? "section not found" : string.Join(" | ", texts.Skip(at).Take(8))).Append('\n');
-            r.Check(at >= 0, "social section in the Bio tab");
+            DupeLife.Ui.LifePanel panel = DetailsScreen.Instance.GetActiveTab() as DupeLife.Ui.LifePanel;
+            int cards = panel == null ? 0 : panel.cards.Count(c => c.Root.activeInHierarchy);
+            o.Append("  relationship cards: ").Append(cards).Append('\n');
+            r.Check(panel != null && panel.relSection.gameObject.activeSelf, "Relationships section in the Life tab");
             foreach (UnityEngine.UI.ScrollRect sr in DetailsScreen.Instance.GetComponentsInChildren<UnityEngine.UI.ScrollRect>())
             {
                 sr.verticalNormalizedPosition = 0f;
@@ -615,8 +614,6 @@ namespace OniTests
             yield return Kit.Frames(5);
         }
 
-        private static string Text_SectionTitle() => DupeLife.Text.SectionSocial;
-
         private static IEnumerator RoomsOverlay()
         {
             CameraController.Instance.SnapTo(new Vector3(labX + LabW / 2f, labY + LabH / 2f, CameraController.Instance.transform.position.z), 9f);
@@ -628,6 +625,7 @@ namespace OniTests
         private static IEnumerator Close()
         {
             foreach (InfoDialogScreen s in UnityEngine.Object.FindObjectsOfType<InfoDialogScreen>()) s.Deactivate();
+            ManagementMenu.Instance.CloseAll();
             if (OverlayScreen.Instance.mode != OverlayModes.None.ID) OverlayScreen.Instance.ToggleOverlay(OverlayModes.None.ID);
             Kit.Deselect();
             yield return Kit.Frames(5);

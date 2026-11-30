@@ -52,8 +52,8 @@ namespace OniTests
                         case "seed": Seed(o, r); Save(p[1], o); break;
                         case "save": Save(p[1], o); break;
                         case "write": Write(p[1] == "on", o); break;
-                        case "never": Never(r); break;
-                        case "off": e = Off(o, r); break;
+                        case "never": Never(r); e = UiOff(o, r); break;
+                        case "off": e = Concat(Off(o, r), UiOff(o, r)); break;
                         case "back":
                             Compare(o, r, "after turning on again");
                             r.Check(UnityEngine.Object.FindObjectsOfType<SharedBed>().Any(b => b.IsShared), "side B is back, owned");
@@ -170,6 +170,39 @@ namespace OniTests
             r.Check(!Db.Get().effects.resources.Any(e => e.Id.StartsWith("DupeLife_")), "no Dupe Life effect is registered");
             r.Check(!Db.Get().traits.resources.Any(t => t.Id.StartsWith("DupeLife_")), "no perk is registered");
             r.Check(Db.Get().Attributes.TryGet(LifePerks.SkillExperienceId) == null, "nor the skill-experience attribute");
+        }
+
+        private static IEnumerator Concat(IEnumerator first, IEnumerator second)
+        {
+            while (first.MoveNext()) yield return first.Current;
+            while (second.MoveNext()) yield return second.Current;
+        }
+
+        /// <summary>
+        /// With the saved parts off, the UI offers nothing of them: no Colony life entry in the top-right menu, and the
+        /// Life tab shows the game's morale and needs only (no Fulfilment, likes, relationships or lately).
+        /// </summary>
+        private static IEnumerator UiOff(StringBuilder o, Report r)
+        {
+            r.Check(!ManagementMenu.Instance.ScreenInfoMatch.Values.Any(d => d.screen is DupeLife.Ui.ColonyLifeScreen), "no Colony life entry in the menu");
+            r.Check(DupeLife.Ui.ColonyLifeScreen.Instance == null, "no Colony life screen");
+            MinionIdentity m = Kit.Dupes().FirstOrDefault();
+            if (!r.Require(m != null, "a Duplicant")) yield break;
+            Kit.Select(m.gameObject);
+            yield return Kit.Frames(5);
+            if (!r.Require(DetailsScreen.Instance.tabHeader.TryChangeTab(DupeLife.Ui.DupeTabs.LifeId), "Life tab opens")) yield break;
+            yield return Kit.RealSeconds(1.5f);
+            DupeLife.Ui.LifePanel life = DetailsScreen.Instance.GetActiveTab() as DupeLife.Ui.LifePanel;
+            if (!r.Require(life != null, "Life tab active")) yield break;
+            o.Append("  Life sections shown: ").Append(string.Join(", ", new[] { life.moraleSection, life.needsSection, life.likesSection, life.relSection, life.latelySection }
+                .Where(x => x.gameObject.activeSelf).Select(x => x.HeaderLabel.text).ToArray())).Append('\n');
+            r.Check(life.moraleSection.gameObject.activeSelf && !life.fulfilmentBlock.activeSelf, "morale shown, no Fulfilment");
+            r.Check(life.needsSection.gameObject.activeSelf && !life.social.Root.activeSelf, "needs shown, no Social need");
+            r.Check(!life.likesSection.gameObject.activeSelf && !life.relSection.gameObject.activeSelf && !life.latelySection.gameObject.activeSelf,
+                "no Likes, Relationships or Lately");
+            r.Check(DupeLife.Ui.PerkWindow.Open(m) == null, "no perk window");
+            Kit.Deselect();
+            yield return Kit.Frames(3);
         }
 
         private static void Compare(StringBuilder o, Report r, string when)

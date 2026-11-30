@@ -5,10 +5,10 @@
 //   oniprobe.ps1 test tests\TabsTest.cs OniTests.TabsTest.Run "scale:1.35;show" -Background   (then send screenshot)
 // Steps (';'-separated):
 //   check          select a Duplicant: four tabs shown (Status, Bio, Properties, Life), Life with its text label and
-//                  icon, no label cut, for a building too; Life holds the Needs section (need rows, morale and its
-//                  expectation) above the Social section; the need rows change as the game runs; Social lists the
-//                  ledger's pairs as the ledger has them and follows a change of bond; a second Duplicant shows its own
-//                  rows; a building hides the tab and falls back to a vanilla tab; a Duplicant again shows it
+//                  icon, no label cut, for a building too; Life holds its five sections in order; eight need rows with
+//                  the game's values, changing as the game runs; one relationship card per known Duplicant, following
+//                  a change of bond; a second Duplicant shows its own cards; a building hides the tab and falls back to
+//                  a vanilla tab; a Duplicant again shows it; a Bionic shows no Calories
 //   show           select the first Duplicant, open Life, pause (for a screenshot)
 //   scale:<f>      sets the game's UI scale (every KCanvasScaler; not saved)
 using System;
@@ -83,17 +83,6 @@ namespace OniTests
         private static List<MinionIdentity> Ordinary() => Kit.Dupes()
             .Where(m => !m.HasTag(GameTags.Minions.Models.Bionic)).OrderBy(m => m.GetProperName()).ToList();
 
-        /// <summary>Visible rows of a section, as "id=text".</summary>
-        private static List<string> Rows(CollapsibleDetailContentPanel section) => section.labels
-            .Where(kv => kv.Value.obj.gameObject.activeSelf)
-            .Select(kv => kv.Key + "=" + kv.Value.obj.label.text).ToList();
-
-        private static void Dump(StringBuilder o, string title, CollapsibleDetailContentPanel section)
-        {
-            o.Append("  ").Append(title).Append(section.gameObject.activeSelf ? "" : " (hidden)").Append(":\n");
-            foreach (string row in Rows(section)) o.Append("    ").Append(row).Append('\n');
-        }
-
         /// <summary>Width of every shown tab; a shown label is never cut.</summary>
         private static void CheckLabels(StringBuilder o, Report r)
         {
@@ -131,30 +120,26 @@ namespace OniTests
             LifePanel life = DetailsScreen.Instance.GetActiveTab() as LifePanel;
             if (!r.Require(life != null, "Life tab active after a click", DetailsScreen.Instance.GetActiveTab()?.GetType().Name)) yield break;
             r.Check(Header.tabs[DupeTabs.LifeId].CurrentState == 1, "Life tab drawn as selected");
-            r.Check(life.needs.transform.parent == life.social.transform.parent
-                && life.needs.transform.GetSiblingIndex() < life.social.transform.GetSiblingIndex(), "Needs above Social in one panel");
+            CollapsibleDetailContentPanel[] order = { life.moraleSection, life.needsSection, life.likesSection, life.relSection, life.latelySection };
+            bool ordered = true;
+            for (int i = 1; i < order.Length; i++)
+                ordered &= order[i].transform.parent == order[0].transform.parent && order[i - 1].transform.GetSiblingIndex() < order[i].transform.GetSiblingIndex();
+            r.Check(ordered, "five sections in order: Morale & Fulfilment, Needs, Likes, Relationships, Lately");
 
             // ---- Needs ----
             yield return Kit.RealSeconds(1.2f);
-            Dump(o, "needs", life.needs);
-            List<string> before = Rows(life.needs);
-            Database.Amounts amounts = Db.Get().Amounts;
-            foreach (Klei.AI.Amount amount in new[] { amounts.Calories, amounts.Stamina, amounts.Bladder, amounts.Stress, amounts.Decor })
-            {
-                string row = before.FirstOrDefault(x => x.StartsWith(amount.Id + "=", StringComparison.Ordinal));
-                r.Check(row != null && row.Contains(amount.Name), "Needs row for " + amount.Name, row ?? "missing");
-            }
-            string morale = Db.Get().Attributes.QualityOfLife.Name;
-            r.Check(before.Any(x => x.StartsWith("morale=", StringComparison.Ordinal) && x.Contains(morale)), "morale row named " + morale);
-            r.Check(before.Any(x => x.StartsWith("expectation=", StringComparison.Ordinal)), "morale expectation row");
-
+            List<string> before = NeedRows(life);
+            o.Append("  needs: ").Append(string.Join(" | ", before.ToArray())).Append('\n');
+            r.Equal(8, before.Count, "Needs rows (Calories, Stamina, Bladder, Stress, Social, Decor, Hygiene, Fun)");
+            Klei.AI.AmountInstance stamina = Db.Get().Amounts.Stamina.Lookup(a);
+            r.Equal(GameUtil.GetFormattedPercent(stamina.value / stamina.GetMax() * 100f), life.stamina.Value.text, "Stamina value is the game's");
             yield return RunFor(30f);
             yield return Kit.RealSeconds(1.2f);
-            List<string> after = Rows(life.needs);
-            Dump(o, "needs after 30 game s", life.needs);
+            List<string> after = NeedRows(life);
+            o.Append("  needs after 30 game s: ").Append(string.Join(" | ", after.ToArray())).Append('\n');
             r.AtLeast(1, before.Count(x => !after.Contains(x)), "Needs rows changed after 30 game seconds");
 
-            // ---- Social ----
+            // ---- Relationships ----
             SocialLedger ledger = SocialLedger.Instance;
             if (!r.Require(ledger != null, "social ledger present")) yield break;
             if (ledger.Find(SocialLedger.IdOf(a), SocialLedger.IdOf(b)) == null)
@@ -162,19 +147,21 @@ namespace OniTests
                 ledger.OnChatLine(a, b, true, 1f);
             }
             PairData pair = ledger.Find(SocialLedger.IdOf(a), SocialLedger.IdOf(b));
+            life.filter = LifePanel.Filter.All;
+            life.showAll = true;
             yield return Kit.RealSeconds(1.2f);
-            Dump(o, "social of " + a.GetProperName(), life.social);
-            List<string> rows = Rows(life.social);
-            int expected = Math.Min(12, ledger.PairsOf(SocialLedger.IdOf(a)).Count);
-            r.Equal(expected, rows.Count, "Social rows = the ledger's pairs (max 12)");
-            r.Check(rows.Any(x => x.Contains(b.GetProperName())), "Social lists " + b.GetProperName());
+            List<string> cards = Cards(life);
+            o.Append("  cards of ").Append(a.GetProperName()).Append(": ").Append(string.Join(" | ", cards.ToArray())).Append('\n');
+            int known = ledger.PairsOf(SocialLedger.IdOf(a)).Count(p => SocialLedger.LiveById().ContainsKey(p.Other(SocialLedger.IdOf(a))));
+            r.Equal(known, cards.Count, "one card per known Duplicant (All, shown all)");
+            r.Check(cards.Any(x => x.StartsWith(b.GetProperName() + "=")), "a card for " + b.GetProperName());
 
             float oldBond = pair.Bond;
             pair.Bond = Mathf.Clamp(oldBond + 37f, -100f, 100f);
-            string target = BioSection.Signed(pair.Bond, pair.Tie);
+            string target = b.GetProperName() + "=" + Mathf.RoundToInt(pair.Bond);
             bool[] ok = new bool[1];
-            yield return Kit.Until(() => Rows(life.social).Any(x => x.Contains(b.GetProperName()) && x.Contains(target)), 3f, ok);
-            r.Check(ok[0], "Social row follows a change of bond within 3 s", "want " + target);
+            yield return Kit.Until(() => Cards(life).Contains(target), 3f, ok);
+            r.Check(ok[0], "card follows a change of bond within 3 s", "want " + target);
             pair.Bond = oldBond;
 
             // ---- Another Duplicant ----
@@ -182,10 +169,11 @@ namespace OniTests
             yield return Kit.Frames(5);
             r.Check(DetailsScreen.Instance.GetActiveTab() == life, "Life stays open when another Duplicant is selected");
             yield return Kit.RealSeconds(1.2f);
-            List<string> rowsB = Rows(life.social);
-            Dump(o, "social of " + b.GetProperName(), life.social);
-            r.Check(rowsB.Any(x => x.Contains(a.GetProperName())) && !rowsB.Any(x => x.Contains("=" + b.GetProperName())),
-                "Social shows " + b.GetProperName() + "'s own pairs");
+            List<string> cardsB = Cards(life);
+            r.Check(cardsB.Any(x => x.StartsWith(a.GetProperName() + "=")) && !cardsB.Any(x => x.StartsWith(b.GetProperName() + "=")),
+                "cards show " + b.GetProperName() + "'s own pairs");
+            life.filter = LifePanel.Filter.Ties;
+            life.showAll = false;
 
             // ---- A building ----
             GameObject building = Components.BuildingCompletes.Items.FirstOrDefault(x => x != null && x.GetComponent<KSelectable>() != null)?.gameObject;
@@ -205,20 +193,28 @@ namespace OniTests
             r.Check(TabShown(DupeTabs.LifeId), "Life shown again for a Duplicant");
             yield return Open(DupeTabs.LifeId);
             yield return Kit.RealSeconds(1.2f);
-            r.Check(DetailsScreen.Instance.GetActiveTab() == life && Rows(life.needs).Count >= 5, "Life works again after a building");
+            r.Check(DetailsScreen.Instance.GetActiveTab() == life && NeedRows(life).Count >= 5, "Life works again after a building");
 
             MinionIdentity bionic = Kit.Dupes().FirstOrDefault(m => m.HasTag(GameTags.Minions.Models.Bionic));
             if (bionic != null)
             {
                 Kit.Select(bionic.gameObject);
                 yield return Kit.RealSeconds(1.2f);
-                Dump(o, "needs of Bionic " + bionic.GetProperName(), life.needs);
-                r.Check(Rows(life.needs).Count >= 1, "Needs shows rows for a Bionic Duplicant");
+                List<string> rows = NeedRows(life);
+                o.Append("  needs of Bionic ").Append(bionic.GetProperName()).Append(": ").Append(string.Join(" | ", rows.ToArray())).Append('\n');
+                r.Check(rows.Count >= 1 && !life.calories.Root.activeSelf, "Needs of a Bionic: rows shown, no Calories");
             }
             Kit.Deselect();
             yield return Kit.Frames(3);
             Kit.Pause();
         }
+
+        /// <summary>Visible need rows, as "name=value".</summary>
+        private static List<string> NeedRows(LifePanel life) => new[] { life.calories, life.stamina, life.bladder, life.stress, life.social, life.decor, life.hygiene, life.fun }
+            .Where(n => n.Root.activeSelf).Select(n => n.Root.name + "=" + n.Value.text).ToList();
+
+        /// <summary>Visible relationship cards, as "name=friendship".</summary>
+        private static List<string> Cards(LifePanel life) => life.cards.Where(c => c.Root.activeSelf).Select(c => c.Name.text + "=" + c.Value.text).ToList();
 
         private static IEnumerator Show(Report r)
         {
