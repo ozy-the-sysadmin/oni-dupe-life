@@ -74,7 +74,7 @@ namespace DupeLife.Events
         /// <summary>In the order "any available" tries them. Base-game ingredients first; Bog Jelly needs Spaced Out.</summary>
         public static readonly CakeVariant[] All =
         {
-            new CakeVariant { Id = MushId, Name = () => Text.CakeMush, Ingredient = new Tag("MushBar"), PerTier = 10,
+            new CakeVariant { Id = MushId, Name = () => Text.CakeMush, Ingredient = new Tag("MushBar"), PerTier = 10, Art = "cake_mush",
                 Favourites = new[] { "MushBar", "FriedMushBar" } },
             new CakeVariant { Id = "Berry", Name = () => Text.CakeBerry, Ingredient = new Tag("PrickleFruit"), PerTier = 5, Art = "cake_berry",
                 Favourites = new[] { "PrickleFruit", "GrilledPrickleFruit" } },

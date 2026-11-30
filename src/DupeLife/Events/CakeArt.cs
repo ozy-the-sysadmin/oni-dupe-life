@@ -9,13 +9,13 @@ using UnityEngine;
 namespace DupeLife.Events
 {
     /// <summary>
-    /// One kanim per cake kind that has its own art: Klei's <c>cake_kanim</c> build and anims, read from the game while it
-    /// loads its anims, with the kind's own 512 x 512 texture from the mod's <c>art</c> folder (Klei's atlas layout, the
-    /// three tiers and the <c>ui</c> icon redrawn). Registered like a mod kanim (<c>ModUtil.AddKAnimMod</c>) from a postfix
+    /// One kanim per cake kind: Klei's <c>cake_kanim</c> build and anims, read from the game while it loads its anims,
+    /// with the kind's own 512 x 512 texture from the mod's <c>art</c> folder (Klei's atlas layout, the three tiers and
+    /// the <c>ui</c> icon redrawn; for the Mush cake Klei's own texture; on every kind Klei's red "TEMP" label is painted
+    /// out of the stand). Registered like a mod kanim (<c>ModUtil.AddKAnimMod</c>) from a postfix
     /// on <c>KAnimGroupFile.MapNamesToAnimFiles</c>: there the game's anims are in the table with their bytes still loaded
     /// (<c>KAnimFile.FinalizeLoading</c> drops them later in <c>Assets.LoadAnims</c>), and mod kanims added then are
     /// parsed with the rest. Without the Frosty Planet Pack there is no <c>cake_kanim</c> and nothing is registered.
-    /// The Mush cake keeps Klei's kanim.
     /// </summary>
     internal static class CakeArt
     {
