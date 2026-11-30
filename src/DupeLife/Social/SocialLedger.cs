@@ -65,7 +65,8 @@ namespace DupeLife.Social
 
         public PairData Find(int x, int y) => byKey.TryGetValue(PairData.Key(x, y), out PairData p) ? p : null;
 
-        private PairData Get(MinionIdentity x, MinionIdentity y)
+        /// <summary>The pair's record, made on first contact; null for a Duplicant without an id or a Duplicant with itself.</summary>
+        internal PairData Get(MinionIdentity x, MinionIdentity y)
         {
             int a = IdOf(x), b = IdOf(y);
             if (a == 0 || b == 0 || a == b)
@@ -221,9 +222,7 @@ namespace DupeLife.Social
                         p.Compatibility = live.TryGetValue(p.A, out MinionIdentity a) && live.TryGetValue(p.B, out MinionIdentity b)
                             ? Compatibility.Of(a, b) : 0f;
                     }
-                    float target = Mathf.Clamp(p.Compatibility * Tuning.CompatibilityWeight + p.Mood + p.MemorySum(now),
-                        -Tuning.BondMax, Tuning.BondMax);
-                    p.Bond += (target - p.Bond) * follow;
+                    p.Bond += (p.Target(now) - p.Bond) * follow;
                     UpdateTie(p, ref live);
                 }
             }
@@ -330,11 +329,30 @@ namespace DupeLife.Social
         public void AddLog(LogKind kind, string a, string b, MomentKind moment = 0, int count = 0)
         {
             log.Add(new LogEntry { Cycle = Cycle, KindValue = (int)kind, NameA = a, NameB = b, MomentValue = (int)moment, Count = count });
+            if (IsRoutine(kind))
+            {
+                int routine = 0, oldest = -1;
+                for (int i = log.Count - 1; i >= 0; i--)
+                {
+                    if (IsRoutine(log[i].Kind))
+                    {
+                        routine++;
+                        oldest = i;
+                    }
+                }
+                if (routine > Tuning.MaxRoutineLogEntries)
+                {
+                    log.RemoveAt(oldest);
+                }
+            }
             if (log.Count > Tuning.MaxLogEntries)
             {
                 log.RemoveRange(0, log.Count - Tuning.MaxLogEntries);
             }
         }
+
+        /// <summary>Lines that come often (arcade matches, arguments): kept to their own share of the log.</summary>
+        public static bool IsRoutine(LogKind kind) => kind == LogKind.Match || kind == LogKind.Argument;
 
         public static Dictionary<int, MinionIdentity> LiveById()
         {

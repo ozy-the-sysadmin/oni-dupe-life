@@ -62,7 +62,36 @@ namespace DupeLife.Social
         /// <summary>Share of the detour for being in the same Recreation Room, Mess Hall or other built room, but not near.</summary>
         public const float SameRoomShare = 0.5f;
 
+        // ---- Competition (Competition.cs) ----
+        /// <summary>A bond whose target lies this far below it is falling.</summary>
+        public const float FallingMargin = 5f;
+        /// <summary>A pair without a tie at or below this bond counts as low (like a falling one).</summary>
+        public const float LowBond = -15f;
+        /// <summary>Two arcade sessions (15 s each) are a match when they overlap this long: half a session.</summary>
+        public const float MatchOverlap = 7.5f;
+        /// <summary>Win chance moves this much per point of Athletics between the players (reflexes), within the bounds.</summary>
+        public const float MatchPerAthletics = 0.04f;
+        public const float MatchWinMin = 0.2f;
+        public const float MatchWinMax = 0.8f;
+        /// <summary>Chance the loser takes a match badly (a bad memory instead of a good one), by how the pair stands.</summary>
+        public const float SoreClose = 0.1f;
+        public const float SoreNeutral = 0.25f;
+        public const float SoreLow = 0.5f;
+        public const float SoreRival = 0.7f;
+        /// <summary>Added for each loss in a row to the same winner after the first, at most <see cref="SoreStreakMax"/>.</summary>
+        public const float SoreStreakStep = 0.1f;
+        public const float SoreStreakMax = 0.3f;
+        /// <summary>Chance two Duplicants talking at the same water cooler argue (once a pair a cycle, an argument a Duplicant a cycle).</summary>
+        public const float ArgueClose = 0.01f;
+        public const float ArgueNeutral = 0.03f;
+        public const float ArgueLow = 0.15f;
+        public const float ArgueRival = 0.3f;
+        /// <summary>Game seconds a decided argument still waits for its first line after both left the cooler.</summary>
+        public const float QuarrelGrace = 10f;
+
         // ---- Log ----
         public const int MaxLogEntries = 200;
+        /// <summary>Routine lines (matches, arguments) kept at most, so they never push ties and events out of the log.</summary>
+        public const int MaxRoutineLogEntries = 60;
     }
 }

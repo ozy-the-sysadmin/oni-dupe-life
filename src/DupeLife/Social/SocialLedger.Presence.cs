@@ -198,8 +198,9 @@ namespace DupeLife.Social
                             Events.LifePlanner.Instance?.OnAteTogether(x.Minion, y.Minion);
                         }
                     }
-                    else if (offDuty && (y.Activity == Activity.Eating || y.Activity == Activity.Break))
+                    else if (offDuty && (y.Activity == Activity.Eating || y.Activity == Activity.Break) && (pair == null || pair.MatchCycle != Cycle))
                     {
+                        // A pair that played an arcade match today has that as their shared moment instead.
                         AddMoment(x.Minion, y.Minion, MomentKind.SharedBreak);
                     }
                     if (offDuty && (y.Activity == Activity.Eating || y.Activity == Activity.Break) && (x.PrintDay || y.PrintDay)

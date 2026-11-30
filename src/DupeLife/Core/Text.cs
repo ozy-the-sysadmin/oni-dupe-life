@@ -296,6 +296,17 @@ namespace DupeLife
         public static LocString LifeDinnerTogether = "Planned dinner together";
         public static LocString LifeMemorial = "Remembered a friend";
 
+        // ---- Competition: arcade matches, arguments at the water cooler ----
+        public static LocString LifeWonMatch = "Won an arcade match";
+        public static LocString LifeLostMatch = "Lost an arcade match";
+        public static LocString LifeArgued = "Argued at the water cooler";
+        public static LocString MomentGoodMatch = "Played a good arcade match";
+        public static LocString MomentSoreLoser = "{0} sulked after losing to {1}";
+        public static LocString MomentArgued = "Argued at the water cooler";
+        public static LocString EventMatch = "{0} beat {1} at the arcade";
+        public static LocString EventMatchSore = "{0} beat {1} at the arcade and {1} took it badly";
+        public static LocString EventArgument = "{0} and {1} argued at the water cooler";
+
         // ---- Perk window ----
         public static LocString PerkWindowTitle = "{0}: {1} {2}";
         public static LocString PerkWindowSubtitle = "Choose a perk. They hold it while {0} stays at {1} or more.";

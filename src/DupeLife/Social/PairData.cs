@@ -31,6 +31,11 @@ namespace DupeLife.Social
         /// <summary>Last time both were on the same world (partners miss each other after a while apart).</summary>
         [Serialize] public float LastSameWorld;
         [Serialize] public List<MemoryData> Memories = new List<MemoryData>();
+        /// <summary>Arcade matches: the last winner (InstanceID, 0 = none yet) and how many in a row they won.</summary>
+        [Serialize] public int MatchWinner;
+        [Serialize] public int MatchStreak;
+        /// <summary>The cycle of the pair's last arcade match (-1: never); that day the match stands for their shared break.</summary>
+        [Serialize] public int MatchCycle = -1;
 
         /// <summary>Fixed per pair, worked out from the two Duplicants (not saved).</summary>
         public float Compatibility = float.NaN;
@@ -61,6 +66,16 @@ namespace DupeLife.Social
             int b = x < y ? y : x;
             return ((long)a << 32) | (uint)b;
         }
+
+        /// <summary>Where the bond is heading: baseline (compatibility) + mood + memories, clamped.</summary>
+        public float Target(float now)
+        {
+            float baseline = float.IsNaN(Compatibility) ? 0f : Compatibility * Tuning.CompatibilityWeight;
+            return UnityEngine.Mathf.Clamp(baseline + Mood + MemorySum(now), -Tuning.BondMax, Tuning.BondMax);
+        }
+
+        /// <summary>The bond is on its way down: its target lies clearly below it.</summary>
+        public bool Falling(float now) => Target(now) < Bond - Tuning.FallingMargin;
 
         public float MemorySum(float now)
         {
@@ -111,6 +126,9 @@ namespace DupeLife.Social
         Dinner = 13,
         Memorial = 14,
         EventPutOff = 15,
+        /// <summary>An arcade match: <see cref="LogEntry.NameA"/> beat <see cref="LogEntry.NameB"/>; Count 1 = the loser took it badly.</summary>
+        Match = 16,
+        Argument = 17,
     }
 
     /// <summary>A line of the social log. Names are kept as text, so the line still reads after a death.</summary>
@@ -147,6 +165,8 @@ namespace DupeLife.Social
                 case LogKind.Dinner: return string.Format(Text.EventDinner, NameA, NameB);
                 case LogKind.Memorial: return string.Format(Count == 1 ? Text.EventMemorialOne : Text.EventMemorial, NameA, Count);
                 case LogKind.EventPutOff: return string.Format(Text.EventPutOff, NameA);
+                case LogKind.Match: return string.Format(Count == 1 ? Text.EventMatchSore : Text.EventMatch, NameA, NameB);
+                case LogKind.Argument: return string.Format(Text.EventArgument, NameA, NameB);
                 case LogKind.Moment:
                     MomentKind moment = (MomentKind)MomentValue;
                     string what = Moments.Describe(moment, NameA, NameB);

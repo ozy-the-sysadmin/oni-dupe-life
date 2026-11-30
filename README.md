@@ -20,6 +20,10 @@ staticID `DupeLife`, assembly and namespace `DupeLife`, log prefix `[DupeLife]`.
 - Effects: good company with a friend or partner on breaks and meals, friction with a rival, "Slept beside my partner"
   for partners asleep in the same room, missing a partner on another world, grief when a friend or partner dies, a
   print day once a year (50 cycles by default).
+- **Competition on existing buildings** (part of Social, no morale): two Duplicants playing the Arcade Cabinet
+  together play a match (winner weighted a little by Athletics); it strengthens the tie, or, taken badly (more often
+  between low, falling or rival pairs and after a losing streak), weakens it. Pairs talking at a Water Cooler sometimes
+  argue instead of chat, rarely between friends (`Social/Competition.cs`). Both show in Lately and the chronicle.
 - **Affinity at breaks** (prototype): Duplicants walk up to 30 cells farther (best friends 40, partners 50) to relax or
   eat beside a friend, and up to 30 farther to keep away from a rival (`Social/Affinity.cs`).
 - A **Life** tab in a Duplicant's details panel: Morale & Fulfilment (the game's morale, the two tracks with their

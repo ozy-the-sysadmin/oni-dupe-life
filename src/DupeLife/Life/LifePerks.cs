@@ -97,7 +97,7 @@ namespace DupeLife.Life
             new Perk { Id = "DupeLife_FastFriends", Track = LifeTrack.Company, Name = () => Text.PerkFastFriends, Effect = () => Text.PerkFastFriendsEffect,
                 Events = new[] { LifeEvent.BreakTogether, LifeEvent.AteTogether }, Tag = FastFriendsTag },
             new Perk { Id = "DupeLife_Easygoing", Track = LifeTrack.Company, Name = () => Text.PerkEasygoing, Effect = () => Text.PerkEasygoingEffect,
-                Events = new[] { LifeEvent.Disagreement, LifeEvent.RanIntoRival }, Tag = EasygoingTag },
+                Events = new[] { LifeEvent.Disagreement, LifeEvent.RanIntoRival, LifeEvent.Argued, LifeEvent.LostMatch }, Tag = EasygoingTag },
             IgnorePerk("DupeLife_ThickSkinned", LifeTrack.Company, () => Text.PerkThickSkinned, () => Text.PerkThickSkinnedEffect, LifeEvent.SmelledStinky, "SmelledStinky"),
             // Discovery
             AttributePerk("DupeLife_LabRegular", LifeTrack.Discovery, () => Text.PerkLabRegular, "Learning", AttributeBonus, new[] { "Research" }, LifeEvent.Researched),

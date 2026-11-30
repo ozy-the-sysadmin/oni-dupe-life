@@ -18,6 +18,9 @@ namespace DupeLife.Social
         WokenByClimber = 12,
         SmelledStinky = 13,
         Partied = 14,
+        GoodMatch = 15,
+        SoreLoser = 16,
+        Argued = 17,
     }
 
     internal static class Moments
@@ -47,6 +50,9 @@ namespace DupeLife.Social
                 case MomentKind.Zapped: return -5f;
                 case MomentKind.WokenBySnore: return -3f;
                 case MomentKind.Partied: return 10f;
+                case MomentKind.GoodMatch: return 8f;
+                case MomentKind.SoreLoser: return -8f;
+                case MomentKind.Argued: return -6f;
                 default: return 0f;
             }
         }
@@ -79,6 +85,9 @@ namespace DupeLife.Social
                 case MomentKind.PrintDay: return string.Format(Text.MomentPrintDay, actor);
                 case MomentKind.WorkEncouraged: return string.Format(Text.MomentWorkEncouraged, actor, other);
                 case MomentKind.Partied: return Text.MomentPartied;
+                case MomentKind.GoodMatch: return Text.MomentGoodMatch;
+                case MomentKind.SoreLoser: return string.Format(Text.MomentSoreLoser, actor, other);
+                case MomentKind.Argued: return Text.MomentArgued;
                 default: return kind.ToString();
             }
         }

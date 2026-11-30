@@ -87,6 +87,7 @@ namespace DupeLife.Ui
                 case LogKind.BecameRivals:
                 case LogKind.PartnersEnded:
                 case LogKind.Grief:
+                case LogKind.Argument:
                     return UiBits.Rival;
                 default:
                     return Color.clear;

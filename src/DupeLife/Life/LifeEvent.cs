@@ -104,12 +104,17 @@ namespace DupeLife.Life
         Celebrated = 88,            // came to a celebration, or celebrated a print day with the celebrant
         DinnerTogether = 89,        // a planned or anniversary dinner, both in the same room
         Memorial = 90,              // gathered at a friend's grave
+
+        // ---- Added with competition on existing buildings ----
+        WonMatch = 91,              // G9 (arcade): won a match
+        LostMatch = 92,             // lost an arcade match (mild)
+        Argued = 93,                // argued at the water cooler (mild)
     }
 
     /// <summary>What each event is worth to the daily score, to the Social need and to which track, and its text.</summary>
     internal static class LifeEvents
     {
-        public const int Count = 91;
+        public const int Count = 94;
 
         /// <summary>Daily-score value: small 0.5, normal 1; negative for bad events.</summary>
         private static readonly float[] Values = new float[Count]
@@ -130,6 +135,8 @@ namespace DupeLife.Life
             -1f, -0.5f, -1f,
             // Good 87-90
             1f, 1f, 1f, 0.5f,
+            // Competition 91-93: won (good), lost, argued (bad)
+            0.5f, -0.5f, -0.5f,
         };
 
         private const LifeTrack Cr = LifeTrack.Craft, Cf = LifeTrack.Comfort, Co = LifeTrack.Company, Di = LifeTrack.Discovery,
@@ -154,6 +161,8 @@ namespace DupeLife.Life
             No, No, No,
             // Good 87-90
             Co, Co, Co, Co,
+            // Competition 91-93
+            Co, No, No,
         };
 
         public static LifeTrack TrackOf(LifeEvent e) => Valid(e) ? Tracks[(int)e] : LifeTrack.None;
@@ -185,6 +194,8 @@ namespace DupeLife.Life
                 case LifeEvent.PhoneChat:
                     return 15f;
                 case LifeEvent.Memorial:
+                case LifeEvent.WonMatch:
+                case LifeEvent.LostMatch:
                 case LifeEvent.Greeted:
                 case LifeEvent.Disagreement:
                 case LifeEvent.Comforted:
@@ -192,6 +203,7 @@ namespace DupeLife.Life
                 case LifeEvent.FlewTogether:
                     return 10f;
                 case LifeEvent.WorkedSideBySide:
+                case LifeEvent.Argued:
                     return 5f;
                 default:
                     return 0f;
@@ -293,6 +305,9 @@ namespace DupeLife.Life
                 case LifeEvent.Celebrated: return Text.LifeCelebrated;
                 case LifeEvent.DinnerTogether: return Text.LifeDinnerTogether;
                 case LifeEvent.Memorial: return Text.LifeMemorial;
+                case LifeEvent.WonMatch: return Text.LifeWonMatch;
+                case LifeEvent.LostMatch: return Text.LifeLostMatch;
+                case LifeEvent.Argued: return Text.LifeArgued;
                 default: return e.ToString();
             }
         }

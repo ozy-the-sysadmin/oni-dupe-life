@@ -99,7 +99,9 @@ namespace DupeLife.Social
                 {
                     if (line.talker != null && line.talker != listener.gameObject && line.talker.TryGetComponent(out MinionIdentity talker))
                     {
-                        ledger.OnChatLine(talker, listener, line.anim == "happy", 1f);
+                        // Quarrelling at a water cooler, their first line is the argument and every line a disagreement.
+                        bool quarrel = Competition.OnLine(talker, listener);
+                        ledger.OnChatLine(talker, listener, line.anim == "happy" && !quarrel, 1f);
                     }
                 }
                 else if (data is MinionIdentity other && other != listener)

@@ -55,6 +55,7 @@ namespace DupeLife
                 if (options.Social)
                 {
                     Hooks.Install(harmony);
+                    Competition.Install(harmony);
                     if (options.PartnerBedroom)
                     {
                         PartnerBedroom.Install(harmony);

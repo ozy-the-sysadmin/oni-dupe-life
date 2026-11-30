@@ -336,7 +336,9 @@ namespace DupeLife.Life
                 LifeRecord r = (LifeRecord)context;
                 if (data is ConversationManager.StartedTalkingEvent line)
                 {
-                    if (line.talker != null && line.talker != r.gameObject && line.talker.HasTag(GameTags.BaseMinion))
+                    // A quarrel at a water cooler is its own event (Argued), not a chat.
+                    if (line.talker != null && line.talker != r.gameObject && line.talker.HasTag(GameTags.BaseMinion)
+                        && !Social.Competition.Quarrelling(line.talker.transform, r))
                     {
                         r.Add(line.anim == "happy" ? LifeEvent.GoodChat : LifeEvent.Disagreement, line.talker);
                     }
