@@ -21,9 +21,8 @@
 //   natural:begin  note each Duplicant's day for a natural run over several calls (chats and the like come at random:
 //              a minute of a small colony may hold none);  natural:more:<s>  run until a Duplicant's day gained an event
 //              since begin, at most <s> game seconds;  natural:end  one did: what each day holds, as natural:<s>
-//   newday     every record's day begun (a record that met nothing since the load has none yet), the clock jumped to
-//              10 s before the cycle ends, run into the next cycle: every record closed its day (one more history
-//              entry, today's list restarted)
+//   newday     every record records today, the clock jumped to 10 s before the cycle ends, run into the next cycle:
+//              every record closed its day (one more history entry, today's list restarted)
 //   cleanup    Dupe Life's state as it was before the test (TestLab.SaveLife, tests/LabSites.cs)
 using System;
 using System.Collections;
@@ -334,9 +333,7 @@ namespace OniTests
         {
             List<MinionIdentity> d = Dupes();
             int cycle = GameClock.Instance.GetCycle();
-            // A record that has met nothing since the save loaded has no day to close yet (day -1, begun by its first
-            // event): every record begins today first, so each has a day for the new cycle to close.
-            foreach (MinionIdentity m in d) m.GetComponent<LifeRecord>().RollIfNewDay();
+            foreach (MinionIdentity m in d) r.Equal(cycle, m.GetComponent<LifeRecord>().Day, m.GetProperName() + " records today");
             Dictionary<MinionIdentity, int> history = d.ToDictionary(m => m, m => m.GetComponent<LifeRecord>().History.Count);
             Dictionary<MinionIdentity, string> days = d.ToDictionary(m => m, m => Day(m.GetComponent<LifeRecord>()));
             // The clock jumps to 10 s before the cycle ends (a background game runs too slowly to wait out a cycle).

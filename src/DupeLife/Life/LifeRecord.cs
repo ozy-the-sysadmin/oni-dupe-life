@@ -27,7 +27,7 @@ namespace DupeLife.Life
         private const int MinWorkForLight = 3;
         private const int MaxTodayWith = 8;
 
-        /// <summary>The cycle being recorded (GameClock.GetCycle), -1 before the first event.</summary>
+        /// <summary>The cycle being recorded (GameClock.GetCycle), -1 until the record first spawns on a Duplicant with a part on.</summary>
         [Serialize] private int day = -1;
         [Serialize] private List<int> today = new List<int>();
         /// <summary>Duplicants (KPrefabID.InstanceID) met in today's pair events.</summary>
@@ -108,6 +108,7 @@ namespace DupeLife.Life
             live.RemoveAll(r => r == null);
             live.Add(this);
             LifeHooks.Subscribe(this);
+            BeginDay();
             SpawnFulfilment();
         }
 
@@ -178,6 +179,18 @@ namespace DupeLife.Life
                 Fill(LifeEvents.SocialFill(e));
             }
             return true;
+        }
+
+        /// <summary>
+        /// A record without a day (just printed, loaded from a save without one, back from storage without one) begins
+        /// today, so the next NewDay closes a day for it even when nothing happened.
+        /// </summary>
+        private void BeginDay()
+        {
+            if (day < 0 && GameClock.Instance != null)
+            {
+                day = SocialLedger.Cycle;
+            }
         }
 
         public void RollIfNewDay()
@@ -507,10 +520,14 @@ namespace DupeLife.Life
             social = other.social;
             lowDays = other.lowDays;
             CopyFulfilmentFrom(other);
-            if (isSpawned && Options.Instance.Fulfilment && TryGetComponent(out MinionIdentity _))
+            if (isSpawned && Running && TryGetComponent(out MinionIdentity _))
             {
-                UpdateThrivingEffect();
-                SyncPerks();
+                BeginDay();
+                if (Options.Instance.Fulfilment)
+                {
+                    UpdateThrivingEffect();
+                    SyncPerks();
+                }
             }
         }
 

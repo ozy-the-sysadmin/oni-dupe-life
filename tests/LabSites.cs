@@ -148,7 +148,10 @@ namespace OniTests
             {
                 LifeRecord rec = LifeRecord.Of(m);
                 if (rec == null || !snap.TryGetValue("rec:" + SocialLedger.IdOf(m), out object noted)) continue;
+                // The day moves on with the clock: a day noted before a NewDay put back would be closed again.
+                int day = rec.day;
                 Apply(rec, noted);
+                rec.day = day;
                 rec.UpdateThrivingEffect();
                 rec.SyncPerks();
                 records++;

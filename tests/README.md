@@ -25,6 +25,7 @@ natural runs are split, and Life's stops as soon as the colony's own chats or th
 
 | # | File | Steps |
 |---|---|---|
+| 0 | `DayCloseTest.cs` | `loaded;printed;restored;newday;cleanup` (first, right after the load) |
 | 1 | `TabsTest.cs` | `check;cleanup` |
 | 2 | `LifeTest.cs` | `check;scorer;likes;social` |
 | 3 | `LifeTest.cs` | `natural:begin;natural:more:50` |
