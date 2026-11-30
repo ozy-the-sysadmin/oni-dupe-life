@@ -6,8 +6,8 @@
 //   session 2 (off):     KeepOffTest "never" (on the default save); TestLab.Load KeepOff_On; KeepOffTest "off;save:KeepOff_Off;write:on"
 //   session 3 (on):      TestLab.Load KeepOff_Off; KeepOffTest "back;write:on"
 // Steps (';'-separated):
-//   seed:<name>   note every pair (names, tie, bond, mood, memories), every Comfy Bed whose side B is owned (cell,
-//                 owner), the planner's orders and plans (print days set to Everyone and a dinner planned first), then
+//   seed:<name>   a Duplicant with no closed day closes one (a cycle-1 colony has none); note every pair (names,
+//                 tie, bond, mood, memories), every Comfy Bed whose side B is owned (cell, owner), the planner's orders and plans (print days set to Everyone and a dinner planned first), then
 //                 pause and save to <name>.sav
 //   write:<on|off> write the mod's config.json in the running profile with every saved part (Social, SharedBed,
 //                 Fulfilment, SocialNeed, PartnerBedroom, Parties) on or off ("on" deletes it)
@@ -156,6 +156,17 @@ namespace OniTests
                     PlannedEvent dinner = planner.Add(EventKind.Dinner, SocialLedger.Cycle + 9);
                     dinner.Who = SocialLedger.IdOf(two[0]);
                     dinner.Other = SocialLedger.IdOf(two[1]);
+                }
+            }
+            // A cycle-1 colony, with SharedBed's partners on fresh records, has closed no day yet: each Duplicant without
+            // one closes a day (CloseDay, the NewDay roll's own call) so there are days to keep.
+            foreach (MinionIdentity m in Kit.Dupes())
+            {
+                LifeRecord rec = LifeRecord.Of(m);
+                if (rec != null && rec.History.Count == 0)
+                {
+                    rec.Add(LifeEvent.Showered);
+                    rec.CloseDay();
                 }
             }
             List<string> lines = Snapshot();
