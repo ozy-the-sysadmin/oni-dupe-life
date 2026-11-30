@@ -52,7 +52,6 @@ namespace DupeLife
                     {
                         PartnerBedroom.Install(harmony);
                     }
-                    BioSection.Install(harmony);
                     if (options.Affinity)
                     {
                         Affinity.Install(harmony);
@@ -62,9 +61,13 @@ namespace DupeLife
                 {
                     DupeTabs.Install(harmony);
                 }
-                Log.Info(string.Format("options: social {0}, Life tab {1}, shared bed {2}, affinity {3}, fulfilment {4}, social need {5}, partner bedroom {6}, year {7} cycles",
+                if (options.ColonyLife && (options.Social || options.Fulfilment || options.SocialNeed))
+                {
+                    ColonyLifeMenu.Install(harmony);
+                }
+                Log.Info(string.Format("options: social {0}, Life tab {1}, colony life {8}, shared bed {2}, affinity {3}, fulfilment {4}, social need {5}, partner bedroom {6}, year {7} cycles",
                     options.Social, options.LifeTab, options.SharedBed, options.Affinity, options.Fulfilment, options.SocialNeed, options.PartnerBedroom,
-                    options.YearCycles));
+                    options.YearCycles, options.ColonyLife));
             }
             catch (Exception e)
             {

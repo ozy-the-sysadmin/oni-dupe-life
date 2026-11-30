@@ -102,6 +102,9 @@ namespace DupeLife.Life
         /// <summary>True while the perk chosen at that level is held (the track followed and at the level, with hysteresis).</summary>
         public bool HoldsPerk(LifeTrack t, int level) => Follows(t) && ChosenPerk(t, level) != null && tracks[(int)t].IsHeld(level);
 
+        /// <summary>True while the track holds level <paramref name="level"/> (0: 33, 1: 66, 2: 100), with hysteresis, chosen or not.</summary>
+        public bool LevelHeld(LifeTrack t, int level) => LifeTracks.Valid(t) && (int)t < tracks.Count && tracks[(int)t].IsHeld(level);
+
         /// <summary>Every track's value at each closed day, <see cref="LifeTracks.Count"/> values a day, oldest first.</summary>
         public IReadOnlyList<float> TrackLog => trackLog;
 

@@ -19,45 +19,188 @@ namespace DupeLife
         // ---- Affinity at breaks ----
         public static LocString PreconditionAffinity = "Company of friends";
 
-        // ---- Ties ----
+        // ---- Life tab ----
+        public static LocString TabLife = "Life";
+        public static LocString TabLifeTooltip = "How this Duplicant's life is going: Fulfilment, needs, likes and the people they know.";
+        public static LocString SectionMoraleFulfilment = "MORALE & FULFILMENT";
+        public static LocString SectionMorale = "MORALE";
+        public static LocString SectionNeeds = "NEEDS";
+        public static LocString SectionLikes = "LIKES";
+        public static LocString SectionRelationships = "RELATIONSHIPS";
+        public static LocString SectionLately = "LATELY";
+        public static LocString Morale = "Morale";
+        public static LocString Slash = "{0} / {1}";
+        public static LocString MoraleTooltip = "Morale {0}, expectation {1}. The game's own figure: Dupe Life adds nothing.";
+        public static LocString MoodRow = "Mood: <b>{0}</b>";
+        public static LocString MoodTooltip = "One word from morale and stress. Shown only.";
+        public static LocString MoodCheerful = "Cheerful";
+        public static LocString MoodContent = "Content";
+        public static LocString MoodGlum = "Glum";
+        public static LocString MoodTense = "Tense";
+        public static LocString MoodStressed = "Stressed";
+        public static LocString Fulfilment = "Fulfilment";
+        public static LocString Thriving = "Thriving";
+        public static LocString FulfilmentTooltip = "Average of their tracks: ({0} + {1}) / 2 = {2}. Thriving from 50, lost below 40.";
+        public static LocString ThrivingTooltip = "Learns 10 % faster. Overjoyed from 4 morale above expectation instead of 8.";
+        public static LocString NoTracksYet = "Their two tracks are picked on their first day.";
+        public static LocString TrackCraftDesc = "work in their interests, skills, level-ups.";
+        public static LocString TrackComfortDesc = "good sleep, meals, rooms, showers.";
+        public static LocString TrackCompanyDesc = "chats, meals and breaks with others, friends, Social.";
+        public static LocString TrackDiscoveryDesc = "research, first tries, space trips, artifacts.";
+        public static LocString TrackCareDesc = "farming, ranching, cooking, doctoring.";
+        public static LocString TrackExpressionDesc = "making art, high decor, parks, dancing.";
+        public static LocString TrackTooltip = "<b>{0}</b>: {1}";
+        public static LocString TrackDecayTooltip = "-1 on a cycle with none.";
+        public static LocString TrendRising = "Rising: {0} to {1} in {2} cycles.";
+        public static LocString TrendFalling = "Falling: {0} to {1} in {2} cycles.";
+        public static LocString TrendSteady = "Steady at {0} over {1} cycles.";
+        public static LocString ChooseRow = "{0} {1}: choose a perk";
+        public static LocString ChooseButton = "Choose";
+        public static LocString PerkHeldTooltip = "<b>{0} {1}</b>, cycle {2}. {3}";
+        public static LocString PerkKeepTooltip = "Lost below {0}, back when {1} climbs again.";
+        public static LocString PerkLostTooltip = "Not held now: back when {0} reaches {1}.";
+        public static LocString PerkDroppedTooltip = "Not held now: {0} is no longer one of their tracks.";
+        public static LocString LastCycles = "Last {0} cycles";
+        public static LocString Today = "Today";
+        public static LocString TodayTooltipHead = "<b>Today so far</b>";
+        public static LocString TodayGood = "{0}: {1} {2}";
+        public static LocString TodayBoth = "{0}: both {1}";
+        public static LocString TodayPeeve = "{0} (pet peeve, x2): both {1}";
+        public static LocString TodayOther = "{0}: {1}, not one of their tracks";
+        public static LocString TodayNothing = "Nothing for {0} yet: -1 at day end";
+        public static LocString TodayEmpty = "Nothing yet today.";
+        public static LocString HistoryTooltip = "Cycles {0} to {1}. {2} {3} to {4}, {5} {6} to {7}. The grey line is 50.";
+        public static LocString HistoryEmpty = "The chart fills from their first full cycle.";
+
+        // ---- Needs ----
+        public static LocString NeedSocial = "Social";
+        public static LocString NeedNew = "NEW";
+        public static LocString NeedHigh = "high";
+        public static LocString NeedOk = "ok";
+        public static LocString NeedLow = "low";
+        public static LocString NeedSocialTooltip = "Filled by chats, meals and breaks with others; drains when alone. Feeds the Company track. No morale.";
+        public static LocString NeedLonelyTooltip = "Low for {0} cycles: lonely.";
+        public static LocString NeedHygiene = "Hygiene";
+        public static LocString NeedShowered = "showered";
+        public static LocString NeedShoweredTooltip = "Showered: {0} cycles left. Shown only.";
+        public static LocString NeedNotShoweredTooltip = "Not showered lately. Shown only.";
+        public static LocString NeedFun = "Fun";
+        public static LocString NeedFunTooltip = "Recreation effect active: {0}. Shown only.";
+        public static LocString NeedNoFunTooltip = "No recreation effect now. Shown only.";
+        public static LocString NeedNone = "-";
+
+        // ---- Likes ----
+        public static LocString LikeMeal = "Meal";
+        public static LocString LikePastime = "Pastime";
+        public static LocString LikeInterests = "Interests";
+        public static LocString LikePetPeeve = "Pet peeve";
+        public static LocString LikeNotYet = "not yet";
+        public static LocString LikeNone = "none";
+        public static LocString LikeMealTooltip = "Their most eaten meal ({0} times). Feeds both their tracks a little, never morale.";
+        public static LocString LikePastimeTooltip = "Their most used recreation ({0} times). Feeds both their tracks a little, never morale.";
+        public static LocString LikeNotYetTooltip = "Learned from their own cycles, once something comes back three times.";
+        public static LocString LikeInterestsTooltip = "Work in an interest feeds {0}.";
+        public static LocString LikePetPeeveTooltip = "The bad event they meet most ({0} days). Counts double, against both their tracks.";
+
+        // ---- Relationships ----
+        public static LocString Known = "{0} known";
+        public static LocString FilterTies = "Ties";
+        public static LocString FilterAll = "All";
+        public static LocString FilterClosest = "Closest";
+        public static LocString FilterWorst = "Worst";
+        public static LocString ShowAll = "Show all {0}";
+        public static LocString ShowFewer = "Show fewer";
+        public static LocString SharesBed = "Shares a Comfy Bed with {0}";
+        public static LocString SharesBedTooltip = "Their room counts as a Private Bedroom for both.";
+        public static LocString TagPartner = "PARTNER";
+        public static LocString TagBestFriend = "BEST FRIEND";
+        public static LocString TagFriend = "FRIEND";
+        public static LocString TagRival = "RIVAL";
+        public static LocString Friendship = "Friendship";
+        public static LocString NoOneKnown = "No one known yet";
+        public static LocString NoOneKnownTooltip = "Ties form from chats, shared meals and breaks, and from what happens in the colony.";
+        public static LocString TieSince = "{0} since cycle {1}.";
+        public static LocString TooltipBond = "Friendship {0}, mood towards them today {1}";
+        public static LocString TooltipCompat = "Get along by nature: {0}";
+        public static LocString TooltipMemories = "Remembers:";
+        public static LocString TooltipMemory = "{0} ({1})";
+        public static LocString TooltipNoMemories = "Nothing notable lately";
         public static LocString TieFriend = "Friend";
         public static LocString TieBestFriend = "Best friend";
         public static LocString TiePartner = "Partner";
         public static LocString TieRival = "Rival";
 
-        // ---- Life tab ----
-        public static LocString TabLife = "Life";
-        public static LocString TabLifeTooltip = "What this Duplicant needs, and who they get along with.";
-        public static LocString SectionNeeds = "NEEDS";
-        public static LocString SectionSocial = "SOCIAL";
-        public static LocString RowValue = "{0}: {1}";
+        // ---- Lately ----
+        public static LocString LatelyAte = "Ate {0}";
+        public static LocString LatelySlept = "Slept: {0}";
+        public static LocString LatelySleptWith = "Slept: {0}, with {1}";
+        public static LocString LatelyToilet = "Toilet: {0}";
+        public static LocString LatelyFun = "Fun: {0}";
+        public static LocString WhenToday = "today";
+        public static LocString WhenYesterday = "yesterday";
+        public static LocString WhenCyclesAgo = "{0} cycles ago";
+        public static LocString StoryCycle = "C {0}";
+        public static LocString NothingYet = "Nothing yet";
 
-        // ---- Bio tab section ----
-        public static LocString RowTie = "{0}: {1}";
-        public static LocString RowNoTies = "No close ties yet";
-        public static LocString RowNoTiesTooltip = "Ties form from chats, shared meals and breaks, and from what happens in the colony.";
-        public static LocString RowNear = "Getting along: {0}";
-        public static LocString RowAtOdds = "At odds: {0}";
-        public static LocString RowPrintDay = "Print day in {0} cycles";
-        public static LocString RowPrintDayToday = "Print day today";
-        public static LocString RowPrintDayTooltip = "The anniversary of their printing.";
-        public static LocString OpenLog = "Social log";
-        public static LocString OpenLogTooltip = "The colony's ties and recent social events.";
-        public static LocString TooltipBond = "Bond {0}, mood towards them {1}";
-        public static LocString TooltipCompat = "Compatibility {0}";
-        public static LocString TooltipMemories = "Remembers:";
-        public static LocString TooltipMemory = "• {0} ({1})";
-        public static LocString TooltipNoMemories = "Nothing notable lately";
+        // ---- Colony life screen ----
+        public static LocString ColonyLife = "Colony life";
+        public static LocString ColonyLifeTooltip = "The colony's ties, Fulfilment, coming days and chronicle.";
+        public static LocString ColonyTitle = "COLONY LIFE";
+        public static LocString ColonyOverview = "Overview";
+        public static LocString ColonyChronicle = "Chronicle";
+        public static LocString ColonyRelationships = "Relationships";
+        public static LocString KpiPartnerships = "Partnerships";
+        public static LocString KpiFriendships = "Friendships";
+        public static LocString KpiRivalries = "Rivalries";
+        public static LocString KpiLonely = "Lonely";
+        public static LocString KpiCohesion = "Cohesion";
+        public static LocString KpiCohesionTooltip = "Friendships against rivalries, colony-wide. To read only: no effect on morale.";
+        public static LocString CohesionGood = "Good";
+        public static LocString CohesionFair = "Fair";
+        public static LocString CohesionPoor = "Poor";
+        public static LocString KpiThriving = "Thriving";
+        public static LocString KpiThrivingTooltip = "{0} of {1}: the average of their two tracks is 50 or more.";
+        public static LocString KpiPerks = "Perks to choose";
+        public static LocString KpiPerksTooltip = "Waiting: {0}. Click to choose.";
+        public static LocString KpiPerksNoneTooltip = "No perk waiting.";
+        public static LocString TracksFollowed = "Tracks followed: {0}";
+        public static LocString TracksFollowedItem = "{0} {1}";
+        public static LocString TracksFollowedTooltip = "{0} Duplicants, two tracks each.";
+        public static LocString CalendarTitle = "NEXT {0} CYCLES";
+        public static LocString CalendarToday = "today";
+        public static LocString CalendarPrintDay = "{0}'s print day";
+        public static LocString CalendarAnniversary = "{0} & {1}: {2} cycles";
+        public static LocString CalendarPrintDayTooltip = "The anniversary of their printing, every {0} cycles.";
+        public static LocString CalendarAnniversaryTooltip = "Partners since cycle {0}.";
+        public static LocString WatchTitle = "KEEP AN EYE ON";
+        public static LocString WatchTensions = "TENSIONS";
+        public static LocString WatchLonely = "LONELY";
+        public static LocString WatchGrieving = "GRIEVING";
+        public static LocString WatchApart = "APART";
+        public static LocString WatchPair = "{0} · {1}";
+        public static LocString WatchRivals = "rivals";
+        public static LocString WatchFalling = "{0}, falling";
+        public static LocString WatchLow = "low for {0} cycles";
+        public static LocString WatchLost = "lost {0}";
+        public static LocString WatchApartWhy = "partners, other worlds, {0} cycles";
+        public static LocString WatchTensionsAct = "Different shifts help: open Schedule";
+        public static LocString WatchLonelyAct = "Shared downtime fills Social";
+        public static LocString WatchCalm = "Nothing to worry about.";
+        public static LocString OrdersTitle = "STANDING ORDERS";
+        public static LocString OrderPerks = "Perks";
+        public static LocString OrderIChoose = "I choose";
+        public static LocString OrderChooseForMe = "Choose for me";
+        public static LocString OrderPerksNote = "Choose for me takes the first card.";
+        public static LocString LatelyTitle = "LATELY";
+        public static LocString ChronicleCycle = "CYCLE {0}";
 
-        // ---- Social log ----
-        public static LocString LogTitle = "Social log";
-        public static LocString LogTies = "Ties";
-        public static LocString LogEvents = "Recent events";
-        public static LocString LogPrintDays = "Coming print days";
-        public static LocString LogNothing = "Nothing yet";
-        public static LocString LogEntry = "Cycle {0}: {1}";
-        public static LocString LogTieLine = "{0} and {1}: {2} ({3})";
-        public static LocString LogPrintDayLine = "{0}: cycle {1}";
+        // ---- Perk window ----
+        public static LocString PerkWindowTitle = "{0}: {1} {2}";
+        public static LocString PerkWindowSubtitle = "Choose a perk. They hold it while {0} stays at {1} or more.";
+        public static LocString PerkReasonWork = "{0} work on {1} days.";
+        public static LocString PerkReasonEvent = "{0}: {1} days.";
+        public static LocString PerkReasonOther = "A good fit for {0}.";
+        public static LocString PerkLater = "Later";
 
         // ---- Events in the log ----
         public static LocString EventBecameFriends = "{0} and {1} became friends";

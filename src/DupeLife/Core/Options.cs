@@ -8,8 +8,7 @@ namespace DupeLife.Core
     /// <summary>
     /// The player's settings: one switch per part of the mod, read once when the mod loads from
     /// <c>mods/config/DupeLife/config.json</c> in the game's user folder (a missing file or field keeps the default).
-    /// There is no options screen yet, so a change needs a restart. Parts still to be built (Colony life) add their
-    /// switch when they come.
+    /// There is no options screen yet, so a change needs a restart.
     /// </summary>
     [JsonObject(MemberSerialization.OptIn)]
     internal sealed class Options
@@ -24,6 +23,9 @@ namespace DupeLife.Core
 
         /// <summary>The Life tab in a Duplicant's details panel.</summary>
         [JsonProperty] public bool LifeTab { get; set; } = true;
+
+        /// <summary>The "Colony life" screen in the top-right menu: figures, the coming cycles, who to keep an eye on, the perk order, the chronicle.</summary>
+        [JsonProperty] public bool ColonyLife { get; set; } = true;
 
         /// <summary>A second sleep spot on every Comfy Bed, for the first sleeper's partner (changes the bed's prefab). Partners come from <see cref="Social"/>.</summary>
         [JsonProperty] public bool SharedBed { get; set; } = true;

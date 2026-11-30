@@ -22,10 +22,14 @@ staticID `DupeLife`, assembly and namespace `DupeLife`, log prefix `[DupeLife]`.
   print day once a year (50 cycles by default).
 - **Affinity at breaks** (prototype): Duplicants walk up to 30 cells farther (best friends 40, partners 50) to relax or
   eat beside a friend, and up to 30 farther to keep away from a rival (`Social/Affinity.cs`).
-- A **Life** tab in a Duplicant's details panel holds a Needs section (the game's needs, morale against its expectation)
-  above a Social section (their pairs, strongest bond first); both are placeholders until the mock-up is approved. The
-  Bio tab keeps a Social section whose "Social log" line opens the colony's ties, recent events and coming print days.
-  Nothing pops up during play.
+- A **Life** tab in a Duplicant's details panel: Morale & Fulfilment (the game's morale, the two tracks with their
+  level, trend, perks and a waiting perk choice, today's gain, the last 20 cycles), Needs, Likes, Relationships
+  (partner, best friend, friends, rivals, with filters) and Lately.
+- A **Colony life** screen in the top-right menu: figures (ties, lonely, cohesion, thriving, perks to choose), the
+  tracks followed, the next 14 cycles (print days, partnership anniversaries), who to keep an eye on, the perk order
+  ("I choose" / "Choose for me"), and the chronicle; a Relationships page lists every tie.
+- A **perk window** (three cards from the track that reached 33, 66 or 100) opens only from the Life tab's gold row or
+  the colony screen's count. Nothing pops up during play.
 - **A Duplicant's days** (`Life/`): each Duplicant records the day's good and bad events from the game (74 kinds:
   sleep, meals, rooms, recreation, chats, work, wet feet, popped eardrums...), each counting once a day. At each new
   cycle the day is scored (small events 0.5, normal 1, clamped to -3..+3) into a 20-cycle history and a Fulfilment
@@ -43,7 +47,7 @@ One switch per part, read when the game starts from `mods\config\DupeLife\config
 (no options screen yet; a missing file or field keeps the default):
 
 ```json
-{ "Social": true, "LifeTab": true, "SharedBed": true, "Affinity": true, "Fulfilment": true, "SocialNeed": true,
+{ "Social": true, "LifeTab": true, "ColonyLife": true, "SharedBed": true, "Affinity": true, "Fulfilment": true, "SocialNeed": true,
   "PartnerBedroom": true, "YearCycles": 50 }
 ```
 
