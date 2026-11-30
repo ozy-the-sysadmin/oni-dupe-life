@@ -5,11 +5,13 @@
 //   session 2 (off):     KeepOffTest "never" (on the default save); TestLab.Load KeepOff_On; KeepOffTest "off;save:KeepOff_Off;write:on"
 //   session 3 (on):      TestLab.Load KeepOff_Off; KeepOffTest "back;write:on"
 // Steps (';'-separated):
-//   seed:<name>   note every pair (names, tie, bond, mood, memories) and every Comfy Bed whose side B is owned (cell,
-//                 owner), then pause and save to <name>.sav
+//   seed:<name>   note every pair (names, tie, bond, mood, memories), every Comfy Bed whose side B is owned (cell,
+//                 owner), the planner's orders and plans (print days set to Everyone and a dinner planned first), then
+//                 pause and save to <name>.sav
 //   write:<on|off> write the mod's config.json in the running profile with every saved part (Social, SharedBed,
-//                 Fulfilment, SocialNeed, PartnerBedroom) on or off ("on" deletes it)
-//   never         every part off: a colony that never used them has no ledger, no SharedBed component, no Duplicant record
+//                 Fulfilment, SocialNeed, PartnerBedroom, Parties) on or off ("on" deletes it)
+//   never         every part off: a colony that never used them has no ledger, no SharedBed component, no Duplicant
+//                 record, no planner, no cake
 //   off           every part off: the ledger, the beds and the Duplicants' days are back as noted; 60 game seconds change nothing
 //                 (no decay, no presence check); no side B is spawned
 //   back          both on again: the ledger and side B's owners are as noted (checked paused, right after the load),
@@ -23,6 +25,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using DupeLife.Core;
+using DupeLife.Events;
 using DupeLife.Life;
 using DupeLife.Places;
 using DupeLife.Social;
@@ -115,6 +118,17 @@ namespace OniTests
                         + " thriving=" + rec.Thriving + " pending=" + rec.PendingCount);
                 }
             }
+            LifePlanner planner = SaveGame.Instance.GetComponent<LifePlanner>();
+            if (planner != null)
+            {
+                Dictionary<int, MinionIdentity> live = SocialLedger.LiveById();
+                lines.Add("orders print=" + planner.PrintDays + " anniversaries=" + planner.Anniversaries + " memorials=" + planner.Memorials + " regular=" + planner.RegularEvery);
+                foreach (PlannedEvent p in planner.Plans)
+                {
+                    lines.Add("plan " + p.Kind + " cycle=" + p.Cycle + " who=" + LifePlanner.NameOf(live, p.Who) + " other=" + LifePlanner.NameOf(live, p.Other)
+                        + " standing=" + p.Standing);
+                }
+            }
             foreach (SharedBed bed in UnityEngine.Object.FindObjectsOfType<SharedBed>())
             {
                 MinionAssignablesProxy owner = bed.SavedSideBOwner;
@@ -129,11 +143,25 @@ namespace OniTests
 
         private static void Seed(StringBuilder o, Report r)
         {
+            // Planned events to keep: an order away from its default and a dinner for the first two Duplicants.
+            LifePlanner planner = LifePlanner.Instance;
+            List<MinionIdentity> two = Kit.Dupes().OrderBy(m => m.GetProperName(), StringComparer.Ordinal).Take(2).ToList();
+            if (r.Require(planner != null && two.Count == 2, "the planner and two Duplicants"))
+            {
+                planner.SetPrintDays(GuestOrder.Everyone);
+                if (!planner.Plans.Any(p => p.Kind == EventKind.Dinner))
+                {
+                    PlannedEvent dinner = planner.Add(EventKind.Dinner, SocialLedger.Cycle + 9);
+                    dinner.Who = SocialLedger.IdOf(two[0]);
+                    dinner.Other = SocialLedger.IdOf(two[1]);
+                }
+            }
             List<string> lines = Snapshot();
             foreach (string line in lines) o.Append("  ").Append(line).Append('\n');
             r.Check(lines.Any(x => x.StartsWith("pair ") && !x.Contains("tie=None")), "some ties to keep");
             r.Check(lines.Any(x => x.StartsWith("bed ")), "a Comfy Bed with side B owned");
             r.Check(lines.Any(x => x.StartsWith("life ") && !x.Contains(" hist= ")), "a Duplicant's days to keep");
+            r.Check(lines.Any(x => x.StartsWith("plan Dinner")) && lines.Any(x => x.Contains("print=Everyone")), "planned events and orders to keep");
             File.WriteAllLines(StateFile, lines.ToArray());
         }
 
@@ -153,7 +181,7 @@ namespace OniTests
                 return;
             }
             Directory.CreateDirectory(Path.GetDirectoryName(path));
-            File.WriteAllText(path, "{ \"Social\": false, \"SharedBed\": false, \"Fulfilment\": false, \"SocialNeed\": false, \"PartnerBedroom\": false }");
+            File.WriteAllText(path, "{ \"Social\": false, \"SharedBed\": false, \"Fulfilment\": false, \"SocialNeed\": false, \"PartnerBedroom\": false, \"Parties\": false }");
             o.Append("  wrote ").Append(path).Append('\n');
         }
 
@@ -162,6 +190,8 @@ namespace OniTests
             r.Check(!Options.Instance.Social && !Options.Instance.SharedBed, "Social and SharedBed off");
             r.Check(SaveGame.Instance.GetComponent<SocialLedger>() == null, "a colony that never used Social has no ledger");
             r.Check(SaveGame.Instance.GetComponent<LifeColony>() == null, "nor a perk standing order");
+            r.Check(SaveGame.Instance.GetComponent<LifePlanner>() == null, "nor a planner of events");
+            r.Equal(0, DupeLifeCake.Live.Count, "no party cake");
             r.Equal(0, UnityEngine.Object.FindObjectsOfType<SharedBed>().Length, "no SharedBed component where none was saved");
             GameObject prefab = Assets.GetPrefab(LuxuryBedConfig.ID);
             r.Check(prefab.GetComponent<SharedBed>() == null, "the Comfy Bed prefab is vanilla");
@@ -227,6 +257,7 @@ namespace OniTests
             r.Check(UnityEngine.Object.FindObjectsOfType<SharedBed>().All(b => b.SideB == null), "no side B spawned while off");
             r.Equal(0, UnityEngine.Object.FindObjectsOfType<SharedBedSide>().Length, "no side B entity");
             r.Check(!LifeRecord.Running && LifeRecord.Live.Count == 0, "the kept records are idle");
+            r.Check(!LifePlanner.Running && LifePlanner.Instance != null, "the kept planner is loaded and idle");
             r.Check(Kit.Dupes().All(m => !m.GetComponent<Klei.AI.Traits>().TraitList.Any(t => t.Id.StartsWith("DupeLife_"))
                 && !m.GetComponent<Klei.AI.Effects>().HasEffect(LifePerks.ThrivingEffect)), "no perk or Thriving while off");
         }
