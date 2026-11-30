@@ -24,6 +24,12 @@ staticID `DupeLife`, assembly and namespace `DupeLife`, log prefix `[DupeLife]`.
   together play a match (winner weighted a little by Athletics); it strengthens the tie, or, taken badly (more often
   between low, falling or rival pairs and after a losing streak), weakens it. Pairs talking at a Water Cooler sometimes
   argue instead of chat, rarely between friends (`Social/Competition.cs`). Both show in Lately and the chronicle.
+- **Game Table** (`Places/GameTable.cs`, its own option): a 4 x 2 recreation building (200 kg Lumber, Home Luxuries
+  research, no power; counts for the Recreation Room) drawn from the owner's picture (our own kanim: table and chairs
+  behind the players, the cloth's front and the pedestal in front). Two Duplicants on their break sit down with the
+  Communal Dining Table's seated anims and play a board game for 30 s; a lone player waits 30 s and leaves (no
+  penalty). No morale: both get "Played a board game" (Company, fills the Social need, counts as recreation), the winner
+  (light weighting by Learning) "Won a board game" (Discovery), the pair a small good memory, and the chronicle a line.
 - **Affinity at breaks** (prototype): Duplicants walk up to 30 cells farther (best friends 40, partners 50) to relax or
   eat beside a friend, and up to 30 farther to keep away from a rival (`Social/Affinity.cs`).
 - A **Life** tab in a Duplicant's details panel: Morale & Fulfilment (the game's morale, the two tracks with their
@@ -64,14 +70,15 @@ One switch per part, read when the game starts from `mods\config\DupeLife\config
 
 ```json
 { "Social": true, "LifeTab": true, "ColonyLife": true, "SharedBed": true, "Affinity": true, "Fulfilment": true, "SocialNeed": true,
-  "PartnerBedroom": true, "Parties": true, "YearCycles": 50 }
+  "PartnerBedroom": true, "Parties": true, "GameTable": true, "YearCycles": 50 }
 ```
 
 A part that is off adds nothing to a colony that never used it; what a colony already has from it (its ties, side
 B's sleeper, a Duplicant's days) stays in the save untouched and comes back when the part is on again; the Social
 need's effects are dropped while it is off. `Affinity`, `PartnerBedroom` and `Parties` need `Social`; with `Parties` off, plans,
 orders and a cake already placed stay as they are (without the mod a cake and its Mush Bars are lost).
-`YearCycles` (10 to 500) sets how often print days come round.
+`GameTable` off: the table is not in the build menu or the research tree; tables already built stay, unused, and are
+played again when it is back on; without the mod they disappear from the save. `YearCycles` (10 to 500) sets how often print days come round.
 
 ## Build
 

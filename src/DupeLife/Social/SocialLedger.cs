@@ -352,7 +352,7 @@ namespace DupeLife.Social
         }
 
         /// <summary>Lines that come often (arcade matches, arguments): kept to their own share of the log.</summary>
-        public static bool IsRoutine(LogKind kind) => kind == LogKind.Match || kind == LogKind.Argument;
+        public static bool IsRoutine(LogKind kind) => kind == LogKind.Match || kind == LogKind.Argument || kind == LogKind.BoardGame;
 
         public static Dictionary<int, MinionIdentity> LiveById()
         {

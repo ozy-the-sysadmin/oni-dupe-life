@@ -58,6 +58,15 @@ namespace DupeLife.Core
         /// </summary>
         [JsonProperty] public bool Parties { get; set; } = true;
 
+        /// <summary>
+        /// The Game Table: a recreation building (counts for the Recreation Room) where two Duplicants play a board game.
+        /// No morale: it fills both players' Social need, adds a calm day event (Company; the winner also Discovery) and
+        /// a small tie step. Off at load: not in the build menu or the research tree, nothing registered; tables already
+        /// built stay, unused, and are played again when it is back on. Needs a restart. Without the mod, built tables
+        /// disappear from the save.
+        /// </summary>
+        [JsonProperty] public bool GameTable { get; set; } = true;
+
         /// <summary>Cycles in a year: a Duplicant's print day comes round once a year.</summary>
         [JsonProperty] public int YearCycles { get; set; } = 50;
 

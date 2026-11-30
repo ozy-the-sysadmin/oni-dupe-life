@@ -109,12 +109,16 @@ namespace DupeLife.Life
         WonMatch = 91,              // G9 (arcade): won a match
         LostMatch = 92,             // lost an arcade match (mild)
         Argued = 93,                // argued at the water cooler (mild)
+
+        // ---- Added with the Game Table (good) ----
+        PlayedBoardGame = 94,       // G54: played a board game with someone at the Game Table
+        WonBoardGame = 95,          // G54: won it
     }
 
     /// <summary>What each event is worth to the daily score, to the Social need and to which track, and its text.</summary>
     internal static class LifeEvents
     {
-        public const int Count = 94;
+        public const int Count = 96;
 
         /// <summary>Daily-score value: small 0.5, normal 1; negative for bad events.</summary>
         private static readonly float[] Values = new float[Count]
@@ -137,6 +141,8 @@ namespace DupeLife.Life
             1f, 1f, 1f, 0.5f,
             // Competition 91-93: won (good), lost, argued (bad)
             0.5f, -0.5f, -0.5f,
+            // Game Table 94-95: played, won (good)
+            1f, 0.5f,
         };
 
         private const LifeTrack Cr = LifeTrack.Craft, Cf = LifeTrack.Comfort, Co = LifeTrack.Company, Di = LifeTrack.Discovery,
@@ -163,6 +169,8 @@ namespace DupeLife.Life
             Co, Co, Co, Co,
             // Competition 91-93
             Co, No, No,
+            // Game Table 94-95
+            Co, Di,
         };
 
         public static LifeTrack TrackOf(LifeEvent e) => Valid(e) ? Tracks[(int)e] : LifeTrack.None;
@@ -187,6 +195,7 @@ namespace DupeLife.Life
                     return 20f;
                 case LifeEvent.BreakTogether:
                 case LifeEvent.AteTogether:
+                case LifeEvent.PlayedBoardGame:
                     return 20f;
                 case LifeEvent.DinnerTogether:
                 case LifeEvent.Socialised:
@@ -308,6 +317,8 @@ namespace DupeLife.Life
                 case LifeEvent.WonMatch: return Text.LifeWonMatch;
                 case LifeEvent.LostMatch: return Text.LifeLostMatch;
                 case LifeEvent.Argued: return Text.LifeArgued;
+                case LifeEvent.PlayedBoardGame: return Text.LifePlayedBoardGame;
+                case LifeEvent.WonBoardGame: return Text.LifeWonBoardGame;
                 default: return e.ToString();
             }
         }

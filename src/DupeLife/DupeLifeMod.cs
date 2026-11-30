@@ -24,6 +24,11 @@ namespace DupeLife
                 Options.Load();
                 Options options = Options.Instance;
                 Text.Register();
+                GameTable.AddStrings();
+                if (options.GameTable)
+                {
+                    GameTable.Install(harmony);
+                }
                 // Saved data of a part that is off stays in the colony, inert (KeptComponents).
                 KeptComponents.Install(harmony);
                 SharedBed.InstallPrefab(harmony);
@@ -39,7 +44,7 @@ namespace DupeLife
                 {
                     EventHooks.Install(harmony);
                 }
-                if ((options.Social && options.PartnerBedroom) || options.Fulfilment)
+                if ((options.Social && options.PartnerBedroom) || options.Fulfilment || options.GameTable)
                 {
                     Patching.Apply(harmony, AccessTools.Method(typeof(Db), nameof(Db.Initialize)), "Db.Initialize", typeof(DupeLifeMod),
                         postfix: nameof(Db_Initialize_Postfix));
@@ -73,9 +78,9 @@ namespace DupeLife
                 {
                     ColonyLifeMenu.Install(harmony);
                 }
-                Log.Info(string.Format("options: social {0}, Life tab {1}, colony life {8}, parties {9}, shared bed {2}, affinity {3}, fulfilment {4}, social need {5}, partner bedroom {6}, year {7} cycles",
+                Log.Info(string.Format("options: social {0}, Life tab {1}, colony life {8}, parties {9}, game table {10}, shared bed {2}, affinity {3}, fulfilment {4}, social need {5}, partner bedroom {6}, year {7} cycles",
                     options.Social, options.LifeTab, options.SharedBed, options.Affinity, options.Fulfilment, options.SocialNeed, options.PartnerBedroom,
-                    options.YearCycles, options.ColonyLife, options.Parties));
+                    options.YearCycles, options.ColonyLife, options.Parties, options.GameTable));
             }
             catch (Exception e)
             {
@@ -88,6 +93,10 @@ namespace DupeLife
             try
             {
                 Options options = Options.Instance;
+                if (options.GameTable)
+                {
+                    GameTable.Register(Db.Get());
+                }
                 if (options.Social && options.PartnerBedroom)
                 {
                     PartnerBedroom.Wrap();

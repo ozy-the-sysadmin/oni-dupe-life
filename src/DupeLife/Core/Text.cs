@@ -307,6 +307,19 @@ namespace DupeLife
         public static LocString EventMatchSore = "{0} beat {1} at the arcade and {1} took it badly";
         public static LocString EventArgument = "{0} and {1} argued at the water cooler";
 
+        // ---- Game Table ----
+        public static LocString GameTableName = "Game Table";
+        public static LocString GameTableDesc = "A board game is more fun with someone across the table.";
+        public static LocString GameTableEffect = "Two Duplicants on their break play a board game together. A lone player waits a short while for a second, then leaves.\n\nNo morale: it fills their Social need and strengthens their tie.";
+        public static LocString GameTableTwoPlayers = "Two players";
+        public static LocString GameTableTwoPlayersTooltip = "Needs two Duplicants. No morale: fills the Social need and strengthens the players' tie.";
+        public static LocString EffectPlayedBoardGameName = "Played a board game";
+        public static LocString EffectPlayedBoardGameTooltip = "This Duplicant recently played a board game with someone. No morale.";
+        public static LocString LifePlayedBoardGame = "Played a board game";
+        public static LocString LifeWonBoardGame = "Won a board game";
+        public static LocString MomentBoardGame = "Played a board game together";
+        public static LocString EventBoardGame = "{0} beat {1} at a board game";
+
         // ---- Perk window ----
         public static LocString PerkWindowTitle = "{0}: {1} {2}";
         public static LocString PerkWindowSubtitle = "Choose a perk. They hold it while {0} stays at {1} or more.";

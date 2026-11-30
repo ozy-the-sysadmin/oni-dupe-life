@@ -292,7 +292,7 @@ namespace DupeLife.Life
             pastimeEffects = new HashSet<HashedString>
             {
                 "PlayedArcade", "Danced", "Espresso", "Juicer", "SodaFountain", "HotTub", "Sauna", "MechanicalSurfboard",
-                "BeachChairLit", "BeachChairUnlit", "VerticalWindTunnel", "Trampoline", "PlayedSandbox",
+                "BeachChairLit", "BeachChairUnlit", "VerticalWindTunnel", "Trampoline", "PlayedSandbox", Places.GameTable.PlayedEffect,
             };
             return effectEvents;
         }

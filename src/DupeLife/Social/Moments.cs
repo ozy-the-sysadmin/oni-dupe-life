@@ -21,6 +21,7 @@ namespace DupeLife.Social
         GoodMatch = 15,
         SoreLoser = 16,
         Argued = 17,
+        BoardGame = 18,
     }
 
     internal static class Moments
@@ -53,6 +54,7 @@ namespace DupeLife.Social
                 case MomentKind.GoodMatch: return 8f;
                 case MomentKind.SoreLoser: return -8f;
                 case MomentKind.Argued: return -6f;
+                case MomentKind.BoardGame: return 8f;
                 default: return 0f;
             }
         }
@@ -88,6 +90,7 @@ namespace DupeLife.Social
                 case MomentKind.GoodMatch: return Text.MomentGoodMatch;
                 case MomentKind.SoreLoser: return string.Format(Text.MomentSoreLoser, actor, other);
                 case MomentKind.Argued: return Text.MomentArgued;
+                case MomentKind.BoardGame: return Text.MomentBoardGame;
                 default: return kind.ToString();
             }
         }

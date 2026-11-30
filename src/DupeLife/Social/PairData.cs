@@ -129,6 +129,8 @@ namespace DupeLife.Social
         /// <summary>An arcade match: <see cref="LogEntry.NameA"/> beat <see cref="LogEntry.NameB"/>; Count 1 = the loser took it badly.</summary>
         Match = 16,
         Argument = 17,
+        /// <summary>A board game at the Game Table: <see cref="LogEntry.NameA"/> beat <see cref="LogEntry.NameB"/>.</summary>
+        BoardGame = 18,
     }
 
     /// <summary>A line of the social log. Names are kept as text, so the line still reads after a death.</summary>
@@ -167,6 +169,7 @@ namespace DupeLife.Social
                 case LogKind.EventPutOff: return string.Format(Text.EventPutOff, NameA);
                 case LogKind.Match: return string.Format(Count == 1 ? Text.EventMatchSore : Text.EventMatch, NameA, NameB);
                 case LogKind.Argument: return string.Format(Text.EventArgument, NameA, NameB);
+                case LogKind.BoardGame: return string.Format(Text.EventBoardGame, NameA, NameB);
                 case LogKind.Moment:
                     MomentKind moment = (MomentKind)MomentValue;
                     string what = Moments.Describe(moment, NameA, NameB);
