@@ -30,8 +30,9 @@ staticID `DupeLife`, assembly and namespace `DupeLife`, log prefix `[DupeLife]`.
   orders, and the chronicle; a Relationships page lists every tie.
 - **Planned events** (`Events/`): click a cycle of the colony screen's calendar to plan a party, a celebration (a
   Duplicant and their friends) or a dinner for two. A party needs a Recreation Room and a party cake: the cycle before,
-  Klei's unused party cake (its own art and state machine, 30 Mush Bars in three tiers) is baked in the room; on the
-  day, guests on downtime chat and dance at party spots (Klei's unused party code). Standing orders: print days (off,
+  Klei's unused party cake (its own art and state machine, three tiers; five kinds: Mush, Berry, Dusk Cap, Frost, Bog
+  Jelly) is baked in the room; on the day, guests on downtime chat and dance at party spots (Klei's unused party code).
+  Standing orders: print days (off,
   friends, everyone), partnership anniversary dinners, memorials at the grave after a death (off, friends,
   everyone), a regular party every 5 or 10 cycles. Events feed the Company track; guests get the game's own
   "Partied Hard" (less stress, no morale), at most once every 5 cycles. Everything shows in the calendar and the
