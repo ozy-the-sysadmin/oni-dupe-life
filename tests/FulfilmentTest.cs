@@ -12,8 +12,9 @@
 //   assign     track A is the best work track, B the best lifestyle track, never the same; a fresh record picks the
 //              same two; days of other events change nothing before the review; at the review a work track less than 4
 //              ahead of A is not taken, one 4 ahead replaces A (B stays) and the dropped track's perks stop
-//   spread     five colonies of 30 (one per personality, rolled by the game's generator): each track followed by 3 to
-//              15 in every colony and by 20 to 40 % over all five
+//   spread     five colonies of 30 (one per personality, a fixed set the game's generator printed once): each track
+//              followed by 3 to 15 in every colony and by 20 to 40 % over all five
+//   roll:<n>   n colonies rolled afresh: each track's spread per colony and share, and five colonies as set lines
 //   repick     a record picked by the first rule is picked again once by the new one, its values kept
 //   feed       a good event feeds only its own followed track; an unfollowed track's event moves no value; a bad event
 //              takes half off both; a like feeds both by half; the pet peeve counts double; a day moves at most +3
@@ -71,6 +72,7 @@ namespace OniTests
                         case "check": Check(o, r); break;
                         case "assign": Assign(m, rec, o, r); break;
                         case "spread": Spread(o, r); break;
+                        case "roll": Roll(int.Parse(p[1]), o, r); break;
                         case "repick": Repick(rec, o, r); break;
                         case "feed": Feed(rec, o, r); break;
                         case "decay": Decay(rec, r); break;
@@ -188,15 +190,16 @@ namespace OniTests
         }
 
         /// <summary>
-        /// Colonies of 30 Duplicants, one per personality (as the game prints them, each with its own joy and stress
-        /// reaction), interests and traits rolled by the game's own generator; five rolls: in each every track is followed by
-        /// 3 to 15 of 30 (sampling noise), and over all five each by 20 % to 40 % of the Duplicants.
+        /// Five colonies of 30 Duplicants, one per personality, as the game's generator printed them once (interests,
+        /// traits, joy and stress reaction: <see cref="SpreadSet"/>, made by the "roll" step): in each every track is
+        /// followed by 3 to 15 of 30, and over all five each by 20 % to 40 % of the Duplicants. A fixed set, so the step
+        /// gives the same answer every run: rolled afresh, 10 of 200 colonies had a track outside 3 to 15 (sampling noise,
+        /// per colony 2 to 18), so five fresh colonies failed about one run in four.
         /// </summary>
         private static void Spread(StringBuilder o, Report r)
         {
             const int n = 30, rounds = 5;
-            List<Personality> people = Db.Get().Personalities.GetAll(true, false).OrderBy(x => x.Id).Take(n).ToList();
-            if (!r.Require(people.Count == n, "30 personalities", people.Count.ToString())) return;
+            if (!r.Require(SpreadSet.Length == n * rounds, "150 Duplicants in the set", SpreadSet.Length.ToString())) return;
             Dictionary<LifeTrack, int> pooled = AllTracks.ToDictionary(t => t, t => 0);
             for (int round = 0; round < rounds; round++)
             {
@@ -204,21 +207,12 @@ namespace OniTests
                 int same = 0;
                 for (int i = 0; i < n; i++)
                 {
-                    MinionStartingStats stats = new MinionStartingStats(people[i]);
-                    TrackProfile p = new TrackProfile { Id = 1000 + round * n + i };
-                    foreach (KeyValuePair<Database.SkillGroup, float> apt in stats.skillAptitudes) if (apt.Value > 0f) p.AddInterest(apt.Key.Id);
-                    foreach (Trait t in stats.Traits) p.AddTrait(t.Id);
-                    if (stats.joyTrait != null) p.AddTrait(stats.joyTrait.Id);
-                    if (stats.stressTrait != null) p.AddTrait(stats.stressTrait.Id);
-                    TrackPicker.Pick(p, out LifeTrack work, out LifeTrack life);
+                    string line = SpreadSet[round * n + i];
+                    TrackPicker.Pick(Profile(line, round * n + i), out LifeTrack work, out LifeTrack life);
                     if (work == life) same++;
                     count[work]++;
                     count[life]++;
-                    if (round == 0 && i < 6)
-                    {
-                        o.Append("  ").Append(stats.Name).Append(" [").Append(string.Join(",", stats.skillAptitudes.Keys.Select(g => g.Id).ToArray())).Append("] [")
-                            .Append(string.Join(",", p.Traits.ToArray())).Append("] -> ").Append(work).Append(" + ").Append(life).Append('\n');
-                    }
+                    if (round == 0 && i < 6) o.Append("  [").Append(line).Append("] -> ").Append(work).Append(" + ").Append(life).Append('\n');
                 }
                 o.Append("  colony ").Append(round + 1).Append(": ").Append(string.Join(", ", AllTracks.Select(t => t + " " + count[t]).ToArray())).Append('\n');
                 r.Equal(0, same, "colony " + (round + 1) + ": never the same track twice");
@@ -229,6 +223,212 @@ namespace OniTests
             o.Append("  all ").Append(rounds * n).Append(": ").Append(string.Join(", ", AllTracks.Select(t => t + " " + pooled[t]).ToArray())).Append('\n');
             r.Check(AllTracks.All(t => pooled[t] >= rounds * n / 5 && pooled[t] <= rounds * n * 2 / 5), "all five: every track followed by 20 % to 40 % of Duplicants",
                 string.Join(", ", AllTracks.Select(t => t + " " + pooled[t]).ToArray()));
+        }
+
+        /// <summary>150 Duplicants (five colonies of 30, personalities in id order) as the game printed them: interests | traits.</summary>
+        private static readonly string[] SpreadSet =
+        {
+            "Art,Cooking|MinionBaseTrait,IrritableBowel,Greasemonkey,BedsideManner,BalloonArtist,UglyCrier",
+            "Suits,Technicals,Farming|MinionBaseTrait,Snorer,GrantSkill_Ranching1,BalloonArtist,StressVomiter",
+            "Suits,Basekeeping,Technicals|MinionBaseTrait,IrritableBowel,Greasemonkey,BedsideManner,SuperProductive,Banshee",
+            "Cooking,Mining|MinionBaseTrait,IrritableBowel,Greasemonkey,BedsideManner,StickerBomber,UglyCrier",
+            "MedicalAid,Art,Ranching|MinionBaseTrait,Snorer,GrantSkill_Ranching1,SparkleStreaker,BingeEater",
+            "Rocketry,Cooking,Art|MinionBaseTrait,ArtDown,RanchingUp,GreenThumb,SuperProductive,Aggressive",
+            "Research|MinionBaseTrait,CantBuild,GrantSkill_Mining3,ArtDown,StickerBomber,BingeEater",
+            "Suits,Rocketry,Hauling|MinionBaseTrait,ArtDown,RanchingUp,WeakImmuneSystem,StickerBomber,BingeEater",
+            "Art,Suits|MinionBaseTrait,ArtDown,RanchingUp,StickerBomber,StressVomiter",
+            "Farming,Mining,Suits|MinionBaseTrait,Snorer,GrantSkill_Ranching1,Foodie,SuperProductive,StressVomiter",
+            "|BionicMinionBaseTrait,BionicBug4,StartWithBooster_Ranch1,DataRainer,StressShocker",
+            "Cooking,Mining,Hauling|MinionBaseTrait,CantBuild,GrantSkill_Mining3,SuperProductive,BingeEater",
+            "|BionicMinionBaseTrait,BionicBug6,StartWithBooster_Cook1,DataRainer,StressShocker",
+            "Ranching|MinionBaseTrait,ArtDown,RanchingUp,StickerBomber,Aggressive",
+            "Mining,Suits,Basekeeping|MinionBaseTrait,Snorer,GrantSkill_Ranching1,RanchingDown,SparkleStreaker,Aggressive",
+            "Art,Hauling,Ranching|MinionBaseTrait,FrostProof,ArtDown,ScaredyCat,Snorer,HappySinger,Aggressive",
+            "|BionicMinionBaseTrait,BionicBug5,StartWithBooster_Op1,DataRainer,StressShocker",
+            "Mining,Basekeeping|MinionBaseTrait,IrritableBowel,Greasemonkey,BedsideManner,StrongImmuneSystem,SparkleStreaker,StressVomiter",
+            "Rocketry,Technicals,Ranching|MinionBaseTrait,ArtDown,RanchingUp,Flatulence,BalloonArtist,BingeEater",
+            "Technicals,MedicalAid|MinionBaseTrait,IrritableBowel,Greasemonkey,BedsideManner,SparkleStreaker,UglyCrier",
+            "Research,Hauling|MinionBaseTrait,ArtDown,RanchingUp,HappySinger,Banshee",
+            "Mining|MinionBaseTrait,ArtDown,RanchingUp,WeakImmuneSystem,Meteorphile,SparkleStreaker,Aggressive",
+            "Research,MedicalAid,Suits|MinionBaseTrait,CalorieBurner,GrantSkill_Mining1,DecorDown,Foodie,StickerBomber,UglyCrier",
+            "Art|MinionBaseTrait,GrantSkill_Swimming2,ArtDown,BalloonArtist,BingeEater",
+            "Building,Rocketry|MinionBaseTrait,IrritableBowel,Greasemonkey,SparkleStreaker,BingeEater",
+            "Farming,Hauling,Art|MinionBaseTrait,ArtDown,RanchingUp,GreenThumb,SuperProductive,StressVomiter",
+            "Building|MinionBaseTrait,CantDig,ConstructionUp,GrantSkill_Ranching1,StickerBomber,UglyCrier",
+            "Farming,Basekeeping,Art|MinionBaseTrait,IrritableBowel,Greasemonkey,NightLight,SuperProductive,StressVomiter",
+            "Technicals,Art|MinionBaseTrait,Anemic,GrantSkill_Mining2,SparkleStreaker,UglyCrier",
+            "Mining|MinionBaseTrait,ArtDown,RanchingUp,BalloonArtist,UglyCrier",
+            "Basekeeping|MinionBaseTrait,IrritableBowel,Greasemonkey,BedsideManner,BalloonArtist,UglyCrier",
+            "Basekeeping|MinionBaseTrait,Snorer,GrantSkill_Ranching1,Flatulence,BalloonArtist,StressVomiter",
+            "Rocketry,MedicalAid|MinionBaseTrait,CantBuild,GrantSkill_Mining3,CantCook,CalorieBurner,SuperProductive,Banshee",
+            "Building|MinionBaseTrait,ArtDown,RanchingUp,GreenThumb,StickerBomber,UglyCrier",
+            "Technicals,MedicalAid|MinionBaseTrait,IrritableBowel,Greasemonkey,SparkleStreaker,BingeEater",
+            "Farming,Ranching,Cooking|MinionBaseTrait,Snorer,GrantSkill_Ranching1,GreenThumb,SuperProductive,Aggressive",
+            "Research,Technicals,Ranching|MinionBaseTrait,IrritableBowel,Greasemonkey,BedsideManner,StickerBomber,BingeEater",
+            "Research|MinionBaseTrait,ArtDown,RanchingUp,StickerBomber,BingeEater",
+            "Rocketry,MedicalAid,Suits|MinionBaseTrait,IrritableBowel,Greasemonkey,CookingDown,StickerBomber,StressVomiter",
+            "Suits|MinionBaseTrait,Snorer,GrantSkill_Ranching1,RanchingDown,SuperProductive,StressVomiter",
+            "|BionicMinionBaseTrait,BionicBug2,StartWithBooster_Art1,DataRainer,StressShocker",
+            "Hauling,Suits|MinionBaseTrait,Snorer,GrantSkill_Ranching1,Foodie,Uncultured,SuperProductive,BingeEater",
+            "|BionicMinionBaseTrait,BionicBug7,StartWithBooster_Op1,DataRainer,StressShocker",
+            "Cooking|MinionBaseTrait,ArtDown,RanchingUp,BotanistDown,DecorUp,StickerBomber,Aggressive",
+            "Mining,Ranching|MinionBaseTrait,SmallBladder,StrongImmuneSystem,CaringDown,ConstructionUp,SparkleStreaker,Aggressive",
+            "Hauling,MedicalAid|MinionBaseTrait,FrostProof,IrritableBowel,HappySinger,Aggressive",
+            "|BionicMinionBaseTrait,BionicBug2,StartWithBooster_Cook1,DataRainer,StressShocker",
+            "Farming,Building,Research|MinionBaseTrait,Anemic,GrantSkill_Mining2,SparkleStreaker,StressVomiter",
+            "Ranching,Research|MinionBaseTrait,CalorieBurner,GrantSkill_Mining1,InteriorDecorator,BalloonArtist,BingeEater",
+            "Suits,Ranching|MinionBaseTrait,ArtDown,RanchingUp,GreenThumb,SparkleStreaker,UglyCrier",
+            "Basekeeping,Art|MinionBaseTrait,ArtDown,RanchingUp,BotanistDown,HappySinger,Banshee",
+            "Cooking,MedicalAid,Hauling|MinionBaseTrait,Snorer,GrantSkill_Ranching1,SparkleStreaker,Aggressive",
+            "Farming|MinionBaseTrait,Snorer,GrantSkill_Ranching1,StickerBomber,UglyCrier",
+            "Building|MinionBaseTrait,GrantSkill_Swimming2,ArtDown,IronGut,BalloonArtist,BingeEater",
+            "Rocketry|MinionBaseTrait,ArtDown,RanchingUp,WeakImmuneSystem,SparkleStreaker,BingeEater",
+            "Mining|MinionBaseTrait,Snorer,GrantSkill_Ranching1,Anemic,Hemophobia,SuperProductive,StressVomiter",
+            "Building,Technicals|MinionBaseTrait,ArtDown,RanchingUp,GreenThumb,StickerBomber,UglyCrier",
+            "Research|MinionBaseTrait,IrritableBowel,Greasemonkey,SuperProductive,StressVomiter",
+            "Cooking,Farming,Ranching|MinionBaseTrait,IrritableBowel,Greasemonkey,BedsideManner,SparkleStreaker,UglyCrier",
+            "Rocketry,Ranching,Mining|MinionBaseTrait,ArtDown,RanchingUp,GreenThumb,BalloonArtist,UglyCrier",
+            "Suits|MinionBaseTrait,IrritableBowel,Greasemonkey,BalloonArtist,UglyCrier",
+            "Rocketry|MinionBaseTrait,IrritableBowel,Greasemonkey,CalorieBurner,BalloonArtist,StressVomiter",
+            "MedicalAid,Farming,Technicals|MinionBaseTrait,Snorer,GrantSkill_Ranching1,Flatulence,SuperProductive,Banshee",
+            "Basekeeping,Rocketry,Cooking|MinionBaseTrait,CantBuild,GrantSkill_Mining3,GreenThumb,InteriorDecorator,StickerBomber,UglyCrier",
+            "Technicals|MinionBaseTrait,IrritableBowel,Greasemonkey,CalorieBurner,StarryEyed,SparkleStreaker,BingeEater",
+            "Ranching,Rocketry|MinionBaseTrait,MachineryDown,BedsideManner,ScaredyCat,ConstructionUp,SuperProductive,Aggressive",
+            "MedicalAid,Hauling|MinionBaseTrait,Snorer,GrantSkill_Ranching1,StickerBomber,BingeEater",
+            "Building|MinionBaseTrait,IrritableBowel,Greasemonkey,StickerBomber,BingeEater",
+            "Technicals|MinionBaseTrait,ArtDown,RanchingUp,GreenThumb,StickerBomber,StressVomiter",
+            "Building|MinionBaseTrait,IrritableBowel,Greasemonkey,BedsideManner,SuperProductive,StressVomiter",
+            "|BionicMinionBaseTrait,BionicBug7,StartWithBooster_Suits1,DataRainer,StressShocker",
+            "Art,Research|MinionBaseTrait,ArtDown,RanchingUp,Flatulence,SuperProductive,BingeEater",
+            "|BionicMinionBaseTrait,BionicBug5,StartWithBooster_Dig1,DataRainer,StressShocker",
+            "Rocketry,Basekeeping,MedicalAid|MinionBaseTrait,ArtDown,RanchingUp,StickerBomber,Aggressive",
+            "Cooking,Art|MinionBaseTrait,Snorer,GrantSkill_Ranching1,SparkleStreaker,Aggressive",
+            "Art|MinionBaseTrait,FrostProof,ArtDown,IronGut,HappySinger,Aggressive",
+            "|BionicMinionBaseTrait,BionicBug2,StartWithBooster_Dig2,DataRainer,StressShocker",
+            "Art|MinionBaseTrait,ArtDown,RanchingUp,WeakImmuneSystem,SparkleStreaker,StressVomiter",
+            "Basekeeping,Suits|MinionBaseTrait,ArtDown,RanchingUp,WeakImmuneSystem,Anemic,BalloonArtist,BingeEater",
+            "Building|MinionBaseTrait,CalorieBurner,GrantSkill_Mining1,InteriorDecorator,SparkleStreaker,UglyCrier",
+            "Hauling,Rocketry,Technicals|MinionBaseTrait,ArtDown,RanchingUp,HappySinger,Banshee",
+            "Technicals,Farming|MinionBaseTrait,ArtDown,RanchingUp,GreenThumb,SparkleStreaker,Aggressive",
+            "Rocketry|MinionBaseTrait,ArtDown,RanchingUp,GreenThumb,StickerBomber,UglyCrier",
+            "Mining,Rocketry,Basekeeping|MinionBaseTrait,GrantSkill_Swimming2,Snorer,BalloonArtist,BingeEater",
+            "Cooking|MinionBaseTrait,Snorer,GrantSkill_Ranching1,RanchingDown,SparkleStreaker,BingeEater",
+            "MedicalAid|MinionBaseTrait,ArtDown,RanchingUp,WeakImmuneSystem,SuperProductive,StressVomiter",
+            "Building|MinionBaseTrait,Snorer,GrantSkill_Ranching1,Foodie,Uncultured,StickerBomber,UglyCrier",
+            "Rocketry,Cooking|MinionBaseTrait,Anemic,GrantSkill_Mining2,ScaredyCat,GreenThumb,SuperProductive,StressVomiter",
+            "Suits,Art,Research|MinionBaseTrait,MachineryDown,BedsideManner,ScaredyCat,ConstructionUp,SparkleStreaker,UglyCrier",
+            "Farming,Mining,Art|MinionBaseTrait,IrritableBowel,Greasemonkey,BalloonArtist,UglyCrier",
+            "Farming,Research,Technicals|MinionBaseTrait,ArtDown,RanchingUp,BalloonArtist,UglyCrier",
+            "Mining,Research,Cooking|MinionBaseTrait,IrritableBowel,Greasemonkey,BedsideManner,BalloonArtist,StressVomiter",
+            "Art|MinionBaseTrait,IrritableBowel,Greasemonkey,BedsideManner,SuperProductive,Banshee",
+            "Basekeeping,Technicals|MinionBaseTrait,CantBuild,GrantSkill_Mining3,Snorer,StickerBomber,UglyCrier",
+            "Ranching,Suits,Building|MinionBaseTrait,CalorieBurner,GrantSkill_Mining1,SparkleStreaker,BingeEater",
+            "MedicalAid,Farming|MinionBaseTrait,ArtDown,RanchingUp,SuperProductive,Aggressive",
+            "Rocketry,Suits,Art|MinionBaseTrait,ArtDown,RanchingUp,GreenThumb,StickerBomber,BingeEater",
+            "Mining,MedicalAid|MinionBaseTrait,ArtDown,RanchingUp,Flatulence,StickerBomber,BingeEater",
+            "Rocketry|MinionBaseTrait,Snorer,GrantSkill_Ranching1,RanchingDown,CaringDown,StickerBomber,StressVomiter",
+            "MedicalAid,Technicals,Art|MinionBaseTrait,IrritableBowel,Greasemonkey,BedsideManner,SuperProductive,StressVomiter",
+            "|BionicMinionBaseTrait,BionicBug7,StartWithBooster_Ranch1,DataRainer,StressShocker",
+            "Cooking,Building|MinionBaseTrait,Snorer,GrantSkill_Ranching1,SuperProductive,BingeEater",
+            "|BionicMinionBaseTrait,BionicBug4,StartWithBooster_Dig2,DataRainer,StressShocker",
+            "Technicals,Mining|MinionBaseTrait,Anemic,GrantSkill_Mining2,IronGut,StickerBomber,Aggressive",
+            "Farming,Building,Mining|MinionBaseTrait,IrritableBowel,Greasemonkey,BedsideManner,SparkleStreaker,Aggressive",
+            "Farming|MinionBaseTrait,FrostProof,ArtDown,HappySinger,Aggressive",
+            "|BionicMinionBaseTrait,BionicBug4,StartWithBooster_Op1,DataRainer,StressShocker",
+            "Farming,Building,Mining|MinionBaseTrait,IrritableBowel,Greasemonkey,Hemophobia,SparkleStreaker,StressVomiter",
+            "Building|MinionBaseTrait,ArtDown,RanchingUp,WeakImmuneSystem,BalloonArtist,BingeEater",
+            "Hauling,Technicals,Rocketry|MinionBaseTrait,IrritableBowel,Greasemonkey,BedsideManner,StrongImmuneSystem,SparkleStreaker,UglyCrier",
+            "Suits|MinionBaseTrait,CantBuild,GrantSkill_Mining3,Snorer,RadiationEater,HappySinger,Banshee",
+            "Mining,Building|MinionBaseTrait,ArtDown,ConstructionUp,SlowLearner,Greasemonkey,SparkleStreaker,Aggressive",
+            "Mining,Basekeeping,Art|MinionBaseTrait,IrritableBowel,Greasemonkey,StickerBomber,UglyCrier",
+            "Farming,Hauling|MinionBaseTrait,GrantSkill_Swimming2,ArtDown,BalloonArtist,BingeEater",
+            "Basekeeping,Ranching|MinionBaseTrait,IrritableBowel,Greasemonkey,BedsideManner,SparkleStreaker,BingeEater",
+            "Farming,Hauling|MinionBaseTrait,Snorer,GrantSkill_Ranching1,Foodie,SuperProductive,StressVomiter",
+            "Ranching,Mining|MinionBaseTrait,CantBuild,GrantSkill_Mining3,CantCook,StickerBomber,UglyCrier",
+            "Suits,Research|MinionBaseTrait,ArtDown,RanchingUp,SuperProductive,StressVomiter",
+            "MedicalAid,Technicals|MinionBaseTrait,Anemic,GrantSkill_Mining2,SparkleStreaker,UglyCrier",
+            "Rocketry,Ranching|MinionBaseTrait,IrritableBowel,Greasemonkey,BedsideManner,BalloonArtist,UglyCrier",
+            "Suits,Basekeeping|MinionBaseTrait,CantBuild,GrantSkill_Mining3,CantCook,BalloonArtist,UglyCrier",
+            "Suits|MinionBaseTrait,Snorer,GrantSkill_Ranching1,RanchingDown,CaringDown,BalloonArtist,StressVomiter",
+            "Art,Basekeeping,Cooking|MinionBaseTrait,ArtDown,RanchingUp,GreenThumb,SuperProductive,Banshee",
+            "Research,Hauling,Suits|MinionBaseTrait,IrritableBowel,Greasemonkey,StickerBomber,UglyCrier",
+            "Building,Mining,Farming|MinionBaseTrait,ArtDown,RanchingUp,GreenThumb,SparkleStreaker,BingeEater",
+            "Rocketry|MinionBaseTrait,Snorer,GrantSkill_Ranching1,Foodie,SuperProductive,Aggressive",
+            "Suits,MedicalAid|MinionBaseTrait,CalorieBurner,GrantSkill_Mining1,StickerBomber,BingeEater",
+            "Research,Rocketry,Art|MinionBaseTrait,ArtDown,RanchingUp,BotanistDown,StickerBomber,BingeEater",
+            "Ranching|MinionBaseTrait,ArtDown,RanchingUp,Flatulence,StickerBomber,StressVomiter",
+            "Building,Suits,Ranching|MinionBaseTrait,Snorer,GrantSkill_Ranching1,Foodie,Uncultured,SuperProductive,StressVomiter",
+            "|BionicMinionBaseTrait,BionicBug6,StartWithBooster_Op1,DataRainer,StressShocker",
+            "Building,Mining|MinionBaseTrait,ArtDown,RanchingUp,BotanistDown,DecorUp,SuperProductive,BingeEater",
+            "|BionicMinionBaseTrait,BionicBug2,StartWithBooster_Cook1,DataRainer,StressShocker",
+            "Technicals,Art,Cooking|MinionBaseTrait,SmallBladder,StrongImmuneSystem,NoodleArms,DiversLung,StickerBomber,Aggressive",
+            "Technicals|MinionBaseTrait,Anemic,GrantSkill_Mining2,SparkleStreaker,Aggressive",
+            "Basekeeping|MinionBaseTrait,FrostProof,IrritableBowel,HappySinger,Aggressive",
+            "|BionicMinionBaseTrait,BionicBug4,StartWithBooster_Suits1,DataRainer,StressShocker",
+            "MedicalAid|MinionBaseTrait,ArtDown,RanchingUp,GreenThumb,SparkleStreaker,StressVomiter",
+            "Rocketry,Mining|MinionBaseTrait,IrritableBowel,Greasemonkey,BedsideManner,BalloonArtist,BingeEater",
+            "MedicalAid,Technicals,Building|MinionBaseTrait,IrritableBowel,Greasemonkey,CookingDown,SparkleStreaker,UglyCrier",
+            "Suits,Art|MinionBaseTrait,IrritableBowel,Greasemonkey,HappySinger,Banshee",
+            "Basekeeping,Technicals,Hauling|MinionBaseTrait,IrritableBowel,Greasemonkey,SparkleStreaker,Aggressive",
+            "Suits,Art,Ranching|MinionBaseTrait,CantBuild,GrantSkill_Mining3,GreenThumb,StickerBomber,UglyCrier",
+            "Hauling,Cooking|MinionBaseTrait,GrantSkill_Swimming2,Snorer,DecorDown,BalloonArtist,BingeEater",
+            "Farming,Cooking,Ranching|MinionBaseTrait,IrritableBowel,Greasemonkey,CookingDown,Anemic,SparkleStreaker,BingeEater",
+            "Research|MinionBaseTrait,ArtDown,RanchingUp,GreenThumb,SuperProductive,StressVomiter",
+            "Rocketry,Art|MinionBaseTrait,IrritableBowel,Greasemonkey,StickerBomber,UglyCrier",
+            "Hauling,Suits|MinionBaseTrait,IrritableBowel,Greasemonkey,BedsideManner,SuperProductive,StressVomiter",
+            "Farming,Ranching,Technicals|MinionBaseTrait,Snorer,GrantSkill_Ranching1,Foodie,SparkleStreaker,UglyCrier",
+            "MedicalAid,Hauling,Cooking|MinionBaseTrait,Snorer,GrantSkill_Ranching1,BalloonArtist,UglyCrier",
+        };
+
+        /// <summary>
+        /// Rolls <paramref name="colonies"/> colonies of 30 (one per personality) with the game's generator, prints each
+        /// track's lowest and highest count per colony and the pooled shares, then the first five colonies as SpreadSet
+        /// lines (interests | traits, joy and stress reaction included) to paste into the file.
+        /// </summary>
+        private static void Roll(int colonies, StringBuilder o, Report r)
+        {
+            const int n = 30;
+            List<Personality> people = Db.Get().Personalities.GetAll(true, false).OrderBy(x => x.Id).Take(n).ToList();
+            Dictionary<LifeTrack, List<int>> perColony = AllTracks.ToDictionary(t => t, t => new List<int>());
+            List<string> lines = new List<string>();
+            int outside = 0;
+            for (int round = 0; round < colonies; round++)
+            {
+                Dictionary<LifeTrack, int> count = AllTracks.ToDictionary(t => t, t => 0);
+                for (int i = 0; i < n; i++)
+                {
+                    MinionStartingStats stats = new MinionStartingStats(people[i]);
+                    List<string> interests = stats.skillAptitudes.Where(kv => kv.Value > 0f).Select(kv => kv.Key.Id).ToList();
+                    List<string> traits = stats.Traits.Select(t => t.Id).ToList();
+                    if (stats.joyTrait != null) traits.Add(stats.joyTrait.Id);
+                    if (stats.stressTrait != null) traits.Add(stats.stressTrait.Id);
+                    string line = string.Join(",", interests.ToArray()) + "|" + string.Join(",", traits.ToArray());
+                    if (round < 5) lines.Add(line);
+                    TrackPicker.Pick(Profile(line, i), out LifeTrack work, out LifeTrack life);
+                    count[work]++;
+                    count[life]++;
+                }
+                foreach (LifeTrack t in AllTracks) perColony[t].Add(count[t]);
+                if (AllTracks.Any(t => count[t] < 3 || count[t] > n / 2)) outside++;
+            }
+            foreach (LifeTrack t in AllTracks)
+            {
+                List<int> c = perColony[t];
+                o.Append("  ").Append(t).Append(": per colony ").Append(c.Min()).Append(" to ").Append(c.Max()).Append(", mean ")
+                    .Append(K((float)c.Average())).Append(", share ").Append(K(100f * c.Sum() / (2f * n * colonies))).Append(" %\n");
+            }
+            o.Append("  colonies with a track outside 3 to 15: ").Append(outside).Append(" of ").Append(colonies).Append('\n');
+            foreach (string line in lines) o.Append("SET \"").Append(line).Append("\",\n");
+            r.Check(true, "rolled");
+        }
+
+        private static TrackProfile Profile(string line, int id)
+        {
+            string[] parts = line.Split('|');
+            TrackProfile p = new TrackProfile { Id = 1000 + id };
+            foreach (string g in parts[0].Split(',')) if (g.Length > 0) p.AddInterest(g);
+            foreach (string t in parts[1].Split(',')) if (t.Length > 0) p.AddTrait(t);
+            return p;
         }
 
         /// <summary>A record picked by the first rule (Company + Comfort) is picked again once by the new one; values stay.</summary>
