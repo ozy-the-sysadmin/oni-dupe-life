@@ -695,20 +695,33 @@ namespace OniTests
                 foreach (string id in effects) if (fx.HasEffect(id)) fx.Remove(id);
             }
 
-            // Tag perks: Good Listener fills the Social need faster; a Comforter takes stress off.
+            // Tag perks: Good Listener fills the Social need faster; a Comforter takes stress off. Earlier tests (LifeTest
+            // in the same session) may have left a chat in today's list (a second one fills nothing) or the perk held
+            // (its tag on): both are cleared first and the tag put back as found.
             LifeRecord rec = LifeRecord.Of(other);
             MinionIdentity friend = Kit.Dupes().First(d => d != other);
-            rec.SetSocialForTest(10f, 0);
-            rec.Add(LifeEvent.GoodChat, friend.gameObject);
-            float plainFill = rec.Social - 10f;
-            rec.CloseDay();
-            other.AddTag(LifePerks.GoodListenerTag);
-            rec.SetSocialForTest(10f, 0);
-            rec.Add(LifeEvent.GoodChat, friend.gameObject);
-            r.Near(plainFill * 1.25f, rec.Social - 10f, 0.001f, "Good Listener: Social fills 25 % faster");
-            other.RemoveTag(LifePerks.GoodListenerTag);
-            rec.CloseDay();
-            rec.SetSocialForTest(LifeRecord.SocialStart, 0);
+            bool hadListener = other.HasTag(LifePerks.GoodListenerTag);
+            try
+            {
+                rec.CloseDay();
+                other.RemoveTag(LifePerks.GoodListenerTag);
+                rec.SetSocialForTest(10f, 0);
+                rec.Add(LifeEvent.GoodChat, friend.gameObject);
+                float plainFill = rec.Social - 10f;
+                r.Check(plainFill > 0f, "a good chat fills the Social need", plainFill.ToString("0.###"));
+                rec.CloseDay();
+                other.AddTag(LifePerks.GoodListenerTag);
+                rec.SetSocialForTest(10f, 0);
+                rec.Add(LifeEvent.GoodChat, friend.gameObject);
+                r.Near(plainFill * 1.25f, rec.Social - 10f, 0.001f, "Good Listener: Social fills 25 % faster");
+            }
+            finally
+            {
+                if (hadListener) other.AddTag(LifePerks.GoodListenerTag);
+                else other.RemoveTag(LifePerks.GoodListenerTag);
+                rec.CloseDay();
+                rec.SetSocialForTest(LifeRecord.SocialStart, 0);
+            }
 
             AmountInstance stress = Db.Get().Amounts.Stress.Lookup(other);
             float stressBefore = stress.value;

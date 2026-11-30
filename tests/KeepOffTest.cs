@@ -14,8 +14,9 @@
 //                 record, no planner, no cake
 //   off           every part off: the ledger, the beds and the Duplicants' days are back as noted; 60 game seconds change nothing
 //                 (no decay, no presence check); no side B is spawned
-//   back          both on again: the ledger and side B's owners are as noted (checked paused, right after the load),
-//                 and side B is spawned and owned again
+//   back          both on again: the ledger and side B's owners are as noted (checked paused, right after the load;
+//                 today's list may only have gained events, as when a Duplicant was asleep in the save), and side B
+//                 is spawned and owned again
 //   save:<name>   pause and save to <name>.sav
 using System;
 using System.Collections;
@@ -58,7 +59,7 @@ namespace OniTests
                         case "never": Never(r); e = UiOff(o, r); break;
                         case "off": e = Concat(Off(o, r), UiOff(o, r)); break;
                         case "back":
-                            Compare(o, r, "after turning on again");
+                            Compare(o, r, "after turning on again", true);
                             r.Check(UnityEngine.Object.FindObjectsOfType<SharedBed>().Any(b => b.IsShared), "side B is back, owned");
                             break;
                         default: r.Check(false, "known step " + p[0]); break;
@@ -235,13 +236,44 @@ namespace OniTests
             yield return Kit.Frames(3);
         }
 
-        private static void Compare(StringBuilder o, Report r, string when)
+        /// <summary>
+        /// The snapshot against the one noted. With <paramref name="newToday"/> (the parts running again), today's list
+        /// of a Duplicant may have gained events since the load (one asleep in the save notes their sleep as soon as the
+        /// record runs): the noted events must all still be there, the rest of the line equal.
+        /// </summary>
+        private static void Compare(StringBuilder o, Report r, string when, bool newToday = false)
         {
             List<string> want = File.ReadAllLines(StateFile).ToList();
             List<string> got = Snapshot();
             foreach (string line in got) o.Append("  ").Append(line).Append('\n');
+            if (newToday)
+            {
+                List<string> gained = new List<string>();
+                for (int i = 0; i < got.Count; i++)
+                {
+                    string rest = WithoutToday(got[i], out HashSet<string> after);
+                    string old = want.FirstOrDefault(w => w.StartsWith("life ", StringComparison.Ordinal) && WithoutToday(w, out _) == rest);
+                    if (old == null) continue;
+                    WithoutToday(old, out HashSet<string> before);
+                    if (!before.IsSubsetOf(after)) continue;
+                    if (after.Count > before.Count) gained.Add(got[i].Split(' ')[1] + " +" + string.Join(",", after.Except(before).ToArray()));
+                    got[i] = old;
+                }
+                if (gained.Count > 0) o.Append("  today gained since the load (allowed): ").Append(string.Join("; ", gained.ToArray())).Append('\n');
+            }
             r.Check(want.Count > 0 && want.SequenceEqual(got), "ledger and side B owners as saved, " + when,
                 "missing: " + string.Join(" | ", want.Except(got).ToArray()) + " extra: " + string.Join(" | ", got.Except(want).ToArray()));
+        }
+
+        /// <summary>A "life" line without its today= field, and that field's events.</summary>
+        private static string WithoutToday(string line, out HashSet<string> today)
+        {
+            today = new HashSet<string>();
+            int a = line.IndexOf(" today=", StringComparison.Ordinal);
+            int b = a < 0 ? -1 : line.IndexOf(" hist=", a, StringComparison.Ordinal);
+            if (b < 0) return line;
+            foreach (string k in line.Substring(a + 7, b - a - 7).Split(',')) if (k.Length > 0) today.Add(k);
+            return line.Substring(0, a) + line.Substring(b);
         }
 
         private static IEnumerator Off(StringBuilder o, Report r)
