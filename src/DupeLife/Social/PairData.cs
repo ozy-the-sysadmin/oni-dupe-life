@@ -106,6 +106,11 @@ namespace DupeLife.Social
         Moment = 8,
         BecameBestFriends = 9,
         BestFriendsEnded = 10,
+        Party = 11,
+        Celebration = 12,
+        Dinner = 13,
+        Memorial = 14,
+        EventPutOff = 15,
     }
 
     /// <summary>A line of the social log. Names are kept as text, so the line still reads after a death.</summary>
@@ -118,6 +123,8 @@ namespace DupeLife.Social
         [Serialize] public string NameB;
         /// <summary>For <see cref="LogKind.Moment"/>: the moment; the actor is <see cref="NameA"/>.</summary>
         [Serialize] public int MomentValue;
+        /// <summary>For events: how many came; for <see cref="LogKind.EventPutOff"/>: the cycle it moved to.</summary>
+        [Serialize] public int Count;
 
         public LogKind Kind => (LogKind)KindValue;
 
@@ -135,6 +142,11 @@ namespace DupeLife.Social
                 case LogKind.PartnersEnded: return string.Format(Text.EventPartnersEnded, NameA, NameB);
                 case LogKind.Grief: return string.Format(Text.EventGrief, NameA, NameB);
                 case LogKind.PrintDay: return string.Format(Text.EventPrintDay, NameA);
+                case LogKind.Party: return string.Format(Count == 1 ? Text.EventPartyOne : Text.EventParty, NameA, Count);
+                case LogKind.Celebration: return string.Format(Count == 1 ? Text.EventPartyOne : Text.EventParty, NameA, Count);
+                case LogKind.Dinner: return string.Format(Text.EventDinner, NameA, NameB);
+                case LogKind.Memorial: return string.Format(Count == 1 ? Text.EventMemorialOne : Text.EventMemorial, NameA, Count);
+                case LogKind.EventPutOff: return string.Format(Text.EventPutOff, NameA);
                 case LogKind.Moment:
                     MomentKind moment = (MomentKind)MomentValue;
                     string what = Moments.Describe(moment, NameA, NameB);

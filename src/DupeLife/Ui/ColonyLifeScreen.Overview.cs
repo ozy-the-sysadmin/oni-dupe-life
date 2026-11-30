@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using DupeLife.Core;
+using DupeLife.Events;
 using DupeLife.Life;
 using DupeLife.Social;
 using TMPro;
@@ -17,7 +18,7 @@ namespace DupeLife.Ui
         private const float GriefCycles = 3f;
         private const float ApartCycles = 3f;
 
-        internal Kpi kpiPartners, kpiFriends, kpiRivals, kpiLonely, kpiCohesion, kpiThriving, kpiPerks;
+        internal Kpi kpiPartners, kpiFriends, kpiRivals, kpiLonely, kpiCohesion, kpiThriving, kpiPerks, kpiParty;
         internal LocText tracksLine;
         private GameObject tracksRow;
         internal readonly DayCell[] days = new DayCell[CalendarDays];
@@ -25,6 +26,7 @@ namespace DupeLife.Ui
         internal LocText calmLabel;
         private GameObject ordersPane;
         internal GameObject perksOrder;
+        internal OrderRow orderPrintDays, orderAnniversaries, orderMemorials, orderRegular;
         internal LocText orderIChoose, orderChooseForMe;
         private Image orderIChooseBox, orderChooseForMeBox;
         private GameObject latelyPane;
@@ -55,6 +57,8 @@ namespace DupeLife.Ui
             gold.effectColor = UiBits.DarkGold;
             UiBits.Tip(kpiPerks.Root, () => waiting.Count > 0 ? string.Format(Text.KpiPerksTooltip, string.Join(", ", waiting)) : (string)Text.KpiPerksNoneTooltip);
             UiBits.Click(kpiPerks.Root.GetComponent<Image>(), OpenNextChoice);
+            kpiParty = new Kpi(kpis.transform, "Party", Text.KpiCyclesToParty, UiBits.DarkText);
+            UiBits.Tip(kpiParty.Root, () => Text.KpiCyclesToPartyTooltip);
 
             HorizontalLayoutGroup tracks = UiBits.Row(page.transform, "Tracks", 0f);
             UiBits.Pad(tracks, 12, 12, 0, 8);
@@ -89,6 +93,15 @@ namespace DupeLife.Ui
             VerticalLayoutGroup orders = Pane(body.transform, "Orders");
             ordersPane = orders.gameObject;
             SectionHead(orders.transform, "Head", Text.OrdersTitle);
+            orderPrintDays = new OrderRow(orders.transform, "PrintDays", Text.OrderPrintDays,
+                new string[] { Text.OrderOff, Text.OrderFriends, Text.OrderEveryone }, i => LifePlanner.Instance?.SetPrintDays((GuestOrder)i));
+            orderAnniversaries = new OrderRow(orders.transform, "Anniversaries", Text.OrderAnniversaries,
+                new string[] { Text.OrderOff, Text.OrderDinner }, i => LifePlanner.Instance?.SetAnniversaries(i == 1));
+            orderMemorials = new OrderRow(orders.transform, "Memorials", Text.OrderMemorials,
+                new string[] { Text.OrderOff, Text.OrderFriends, Text.OrderEveryone }, i => LifePlanner.Instance?.SetMemorials((GuestOrder)i));
+            orderRegular = new OrderRow(orders.transform, "Regular", Text.OrderRegularParty,
+                new string[] { Text.OrderOff, string.Format(Text.OrderEvery, 5), string.Format(Text.OrderEvery, 10) },
+                i => LifePlanner.Instance?.SetRegularEvery(i * 5));
             VerticalLayoutGroup perks = UiBits.Column(orders.transform, "Perks", 2f);
             UiBits.Pad(perks, 0, 0, 4, 4);
             perksOrder = perks.gameObject;
@@ -249,6 +262,9 @@ namespace DupeLife.Ui
                 share >= 0.75f ? UiBits.Friend : share >= 0.5f ? UiBits.Warn : UiBits.Rival);
             kpiThriving.Fill(fulfilment, thriving.ToString());
             kpiPerks.Fill(fulfilment, perks.ToString());
+            LifePlanner planner = LifePlanner.Running ? LifePlanner.Instance : null;
+            int toParty = planner != null ? planner.CyclesToParty() : -1;
+            kpiParty.Fill(planner != null, toParty < 0 ? (string)Text.KpiNoParty : toParty == 0 ? (string)Text.KpiPartyToday : toParty.ToString());
 
             trackItems.Clear();
             for (int t = 0; t < LifeTracks.Count; t++)
@@ -260,7 +276,10 @@ namespace DupeLife.Ui
 
             FillCalendar(live, social);
             FillWatch(live, social, need);
-            UiBits.SetActive(ordersPane.transform, fulfilment && LifeColony.Instance != null);
+            bool perksShown = fulfilment && LifeColony.Instance != null;
+            UiBits.SetActive(ordersPane.transform, perksShown || planner != null);
+            UiBits.SetActive(perksOrder.transform, perksShown);
+            FillOrders(planner);
             bool forMe = LifeColony.ChooseForMe;
             orderIChooseBox.color = forMe ? UiBits.DarkSeg : UiBits.DarkSegOn;
             orderIChoose.color = forMe ? UiBits.Hex(0xc8ccd6) : Color.white;
@@ -280,20 +299,28 @@ namespace DupeLife.Ui
             {
                 d.Clear();
             }
+            LifePlanner planner = LifePlanner.Running ? LifePlanner.Instance : null;
             for (int i = 0; i < days.Length; i++)
             {
-                days[i].SetDay(today + i + 1, i == 0);
+                days[i].SetDay(today + i, i == 0, planner != null);
             }
             int year = Options.Instance.YearCycles;
-            foreach (MinionIdentity m in dupes)
+            if (planner != null)
             {
-                int d = SocialLedger.CyclesToPrintDay(m, today);
-                if (d < CalendarDays)
+                FillPlans(planner, today, live);
+            }
+            if (LifePlanner.PrintDayOrder != GuestOrder.Off)
+            {
+                foreach (MinionIdentity m in dupes)
                 {
-                    days[d].Add(string.Format(Text.CalendarPrintDay, m.GetProperName()), UiBits.DarkGold, string.Format(Text.CalendarPrintDayTooltip, year));
+                    int d = SocialLedger.CyclesToPrintDay(m, today);
+                    if (d < CalendarDays)
+                    {
+                        days[d].Add(string.Format(Text.CalendarPrintDay, m.GetProperName()), UiBits.DarkGold, string.Format(Text.CalendarPrintDayTooltip, year));
+                    }
                 }
             }
-            if (social)
+            if (social && (planner == null || planner.Anniversaries))
             {
                 foreach (PairData p in SocialLedger.Instance.Pairs)
                 {
@@ -322,6 +349,109 @@ namespace DupeLife.Ui
             {
                 d.Done();
             }
+        }
+
+        private void FillPlans(LifePlanner planner, int today, Dictionary<int, MinionIdentity> live)
+        {
+            foreach (PlannedEvent p in planner.Plans)
+            {
+                int d = p.Cycle - today;
+                if (d < 0 || d >= CalendarDays)
+                {
+                    continue;
+                }
+                // An anniversary dinner shows as the anniversary itself.
+                if (p.Kind == EventKind.Dinner && p.Standing)
+                {
+                    continue;
+                }
+                string title = LifePlanner.Title(p);
+                // The calendar is narrow: a party shows as "Party", its room in the tooltip.
+                string label = p.Kind == EventKind.Party ? (string)Text.EventTitlePartyAnywhere : title;
+                string tip;
+                Color colour;
+                switch (p.Kind)
+                {
+                    case EventKind.Dinner:
+                        colour = UiBits.Partner;
+                        tip = Text.CalendarDinnerTooltip;
+                        break;
+                    case EventKind.Memorial:
+                        colour = UiBits.Hex(0xa9aec0);
+                        tip = Text.CalendarMemorialTooltip;
+                        break;
+                    default:
+                        colour = UiBits.Hex(0x7fb4e6);
+                        tip = (p.Kind == EventKind.Party ? title + "\n" : "") + Text.CalendarPartyTooltip;
+                        break;
+                }
+                if (p.NeedsCake)
+                {
+                    DupeLifeCake placed = planner.CakeOf(p.Id);
+                    CakeVariant kind = placed != null ? placed.Kind : CakeVariants.Find(p.Cake);
+                    tip += "\n" + string.Format(Text.CalendarCake, kind != null ? kind.Name() : (string)Text.CakeAny);
+                }
+                string waiting = Waiting(planner, p, today);
+                if (waiting != null)
+                {
+                    tip += "\n" + string.Format(Text.CalendarWaiting, waiting);
+                }
+                if (p.Standing)
+                {
+                    tip += "\n" + Text.CalendarStanding;
+                }
+                if (p.NeedsCake && p.BakeCycle >= today && p.Cycle > today)
+                {
+                    string baker = p.Baker != 0 && live.TryGetValue(p.Baker, out MinionIdentity b) ? string.Format(Text.CalendarBake, b.GetProperName()) : (string)Text.CalendarBakeAnyone;
+                    days[p.BakeCycle - today].Add(baker, Color.clear, string.Format(Text.CalendarBakeTooltip, title), true);
+                }
+                days[d].Add(label, colour, tip);
+            }
+        }
+
+        /// <summary>Why an event of today has not started, or how often it was put off; null when neither.</summary>
+        private static string Waiting(LifePlanner planner, PlannedEvent p, int today)
+        {
+            if (p.Running || p.Cycle > today)
+            {
+                return p.Waited > 0 ? string.Format(Text.WaitPutOff, p.Waited) : null;
+            }
+            switch (p.Kind)
+            {
+                case EventKind.Party:
+                case EventKind.Celebration:
+                    if (LifePlanner.RoomOf(p) == null)
+                    {
+                        return Text.WaitNoRoom;
+                    }
+                    DupeLifeCake cake = planner.CakeOf(p.Id);
+                    return string.Format(Text.WaitCake, cake != null ? cake.TiersDone : 0);
+                case EventKind.Memorial:
+                    return Text.WaitNoGrave;
+                default:
+                    return null;
+            }
+        }
+
+        private void FillOrders(LifePlanner planner)
+        {
+            bool on = planner != null;
+            orderPrintDays.Root.SetActive(on);
+            orderAnniversaries.Root.SetActive(on);
+            orderMemorials.Root.SetActive(on);
+            orderRegular.Root.SetActive(on);
+            if (!on)
+            {
+                return;
+            }
+            GuestOrder print = planner.PrintDays, memorial = planner.Memorials;
+            orderPrintDays.Fill((int)print, print == GuestOrder.Off ? Text.OrderPrintDaysOffNote
+                : print == GuestOrder.Friends ? (string)Text.OrderPrintDaysFriendsNote : Text.OrderPrintDaysEveryoneNote);
+            orderAnniversaries.Fill(planner.Anniversaries ? 1 : 0, planner.Anniversaries
+                ? string.Format(Text.OrderAnniversariesNote, Options.Instance.YearCycles) : (string)Text.OrderAnniversariesOffNote);
+            orderMemorials.Fill((int)memorial, memorial == GuestOrder.Off ? Text.OrderMemorialsOffNote
+                : memorial == GuestOrder.Friends ? (string)Text.OrderMemorialsFriendsNote : Text.OrderMemorialsEveryoneNote);
+            orderRegular.Fill(planner.RegularEvery / 5, Text.OrderRegularNote);
         }
 
         private void FillWatch(Dictionary<int, MinionIdentity> live, bool social, bool need)
@@ -438,8 +568,11 @@ namespace DupeLife.Ui
             private readonly LocText today;
             private readonly Outline outline;
             private readonly Transform events;
+            private readonly LocText add;
             public readonly List<LocText> Events = new List<LocText>();
             private int used;
+            private int cycleIndex;
+            private bool canPlan;
 
             public DayCell(Transform parent, int index)
             {
@@ -460,18 +593,34 @@ namespace DupeLife.Ui
                 today = UiBits.Label(head.transform, "Today", 0.75f, UiBits.DarkDim, bold: true, align: TextAlignmentOptions.Right);
                 UiBits.SetText(today, Text.CalendarToday);
                 events = UiBits.Column(col.transform, "Events", 2f).transform;
+                add = UiBits.Label(col.transform, "Add", 1.15f, UiBits.Hex(0x6b6f80), align: TextAlignmentOptions.Center);
+                UiBits.SetText(add, Text.CalendarAdd);
+                Image back = col.gameObject.GetComponent<Image>();
+                UiBits.Click(back, () =>
+                {
+                    if (canPlan)
+                    {
+                        PlanWindow.Open(cycleIndex);
+                    }
+                });
+                UiBits.Tip(col.gameObject, () => canPlan ? string.Format(Text.CalendarDayTooltip, cycleIndex + 1) : "");
             }
 
-            public void SetDay(int shownCycle, bool isToday)
+            /// <summary>The day shows <paramref name="cycle"/> (the game's index; the number shown is one more).</summary>
+            public void SetDay(int cycle, bool isToday, bool plannable)
             {
-                UiBits.SetText(Number, shownCycle.ToString());
+                cycleIndex = cycle;
+                canPlan = plannable;
+                UiBits.SetText(Number, (cycle + 1).ToString());
                 UiBits.SetActive(today, isToday);
                 outline.enabled = isToday;
+                Root.GetComponent<Button>().interactable = plannable;
             }
 
             public void Clear() => used = 0;
 
-            public void Add(string text, Color back, string tooltip)
+            /// <summary>An event label; <paramref name="hollow"/> draws it dim (a step towards an event, such as baking).</summary>
+            public void Add(string text, Color back, string tooltip, bool hollow = false)
             {
                 if (used >= Events.Count)
                 {
@@ -486,13 +635,62 @@ namespace DupeLife.Ui
                 }
                 LocText l = Events[used++];
                 UiBits.SetActive(l.transform.parent, true);
-                l.transform.parent.GetComponent<Image>().color = back;
+                l.transform.parent.GetComponent<Image>().color = hollow ? UiBits.Hex(0x34404f) : back;
+                l.color = hollow ? UiBits.Hex(0xc3c7d2) : UiBits.Hex(0x1e2128);
+                l.fontStyle = hollow ? FontStyles.Normal : FontStyles.Bold;
                 UiBits.SetText(l, text);
                 string tip = tooltip;
                 l.transform.parent.GetComponent<ToolTip>().OnToolTip = () => tip;
             }
 
-            public void Done() => UiBits.HideFrom(events, used);
+            public void Done()
+            {
+                UiBits.HideFrom(events, used);
+                UiBits.SetActive(add, canPlan && used == 0);
+            }
+        }
+
+        /// <summary>A standing order: its name, the choices as a segmented control, and a note on what the choice does.</summary>
+        internal sealed class OrderRow
+        {
+            public readonly GameObject Root;
+            public readonly List<LocText> Labels = new List<LocText>();
+            private readonly List<Image> boxes = new List<Image>();
+            private readonly LocText note;
+
+            public OrderRow(Transform parent, string name, string title, string[] choices, System.Action<int> choose)
+            {
+                VerticalLayoutGroup col = UiBits.Column(parent, name, 2f);
+                UiBits.Pad(col, 0, 0, 4, 4);
+                Root = col.gameObject;
+                HorizontalLayoutGroup row = UiBits.Row(col.transform, "Row", 8f);
+                LocText t = UiBits.Label(row.transform, "Name", 0.95f, UiBits.DarkText);
+                UiBits.SetText(t, title);
+                UiBits.Size(t, flexWidth: 1f);
+                HorizontalLayoutGroup seg = UiBits.Row(row.transform, "Seg", 1f);
+                for (int i = 0; i < choices.Length; i++)
+                {
+                    int index = i;
+                    Labels.Add(UiBits.TextButton(seg.transform, choices[i], UiBits.DarkSeg, UiBits.Hex(0xc8ccd6), 0.85f, () =>
+                    {
+                        choose(index);
+                        Instance?.Refresh();
+                    }, out Image box));
+                    boxes.Add(box);
+                }
+                note = UiBits.Label(col.transform, "Note", 0.85f, UiBits.DarkDim, wrap: true);
+            }
+
+            public void Fill(int selected, string noteText)
+            {
+                for (int i = 0; i < boxes.Count; i++)
+                {
+                    bool on = i == selected;
+                    boxes[i].color = on ? UiBits.DarkSegOn : UiBits.DarkSeg;
+                    Labels[i].color = on ? Color.white : UiBits.Hex(0xc8ccd6);
+                }
+                UiBits.SetText(note, noteText);
+            }
         }
 
         /// <summary>A "keep an eye on" group: its title and count, up to <see cref="WatchMax"/> items, and a hint.</summary>

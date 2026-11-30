@@ -1,5 +1,6 @@
 using System;
 using DupeLife.Core;
+using DupeLife.Events;
 using DupeLife.Life;
 using DupeLife.Places;
 using DupeLife.Social;
@@ -32,6 +33,11 @@ namespace DupeLife
                     SharedBed.Install(harmony);
                 }
                 LifeHooks.InstallPrefab(harmony);
+                EventHooks.InstallPrefab(harmony);
+                if (LifePlanner.Running)
+                {
+                    EventHooks.Install(harmony);
+                }
                 if ((options.Social && options.PartnerBedroom) || options.Fulfilment)
                 {
                     Patching.Apply(harmony, AccessTools.Method(typeof(Db), nameof(Db.Initialize)), "Db.Initialize", typeof(DupeLifeMod),
@@ -65,9 +71,9 @@ namespace DupeLife
                 {
                     ColonyLifeMenu.Install(harmony);
                 }
-                Log.Info(string.Format("options: social {0}, Life tab {1}, colony life {8}, shared bed {2}, affinity {3}, fulfilment {4}, social need {5}, partner bedroom {6}, year {7} cycles",
+                Log.Info(string.Format("options: social {0}, Life tab {1}, colony life {8}, parties {9}, shared bed {2}, affinity {3}, fulfilment {4}, social need {5}, partner bedroom {6}, year {7} cycles",
                     options.Social, options.LifeTab, options.SharedBed, options.Affinity, options.Fulfilment, options.SocialNeed, options.PartnerBedroom,
-                    options.YearCycles, options.ColonyLife));
+                    options.YearCycles, options.ColonyLife, options.Parties));
             }
             catch (Exception e)
             {

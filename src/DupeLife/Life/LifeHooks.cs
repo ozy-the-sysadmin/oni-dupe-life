@@ -455,6 +455,7 @@ namespace DupeLife.Life
                         LifeRecord.Note(y.gameObject, LifeEvent.AteTogether, x.gameObject);
                         break;
                     case MomentKind.SharedBreak:
+                    case MomentKind.Partied:
                         LifeRecord.Note(x.gameObject, LifeEvent.BreakTogether, y.gameObject);
                         LifeRecord.Note(y.gameObject, LifeEvent.BreakTogether, x.gameObject);
                         break;

@@ -173,6 +173,7 @@ namespace DupeLife.Social
                 return;
             }
             Dictionary<int, MinionIdentity> live = LiveById();
+            List<int> friends = new List<int>();
             for (int i = pairs.Count - 1; i >= 0; i--)
             {
                 PairData p = pairs[i];
@@ -184,11 +185,13 @@ namespace DupeLife.Social
                 {
                     Life.LifeRecord.Note(survivor.gameObject, Life.LifeEvent.FriendDied);
                     AddLog(LogKind.Grief, survivor.GetProperName(), dead.GetProperName());
+                    friends.Add(p.Other(id));
                 }
                 byKey.Remove(PairData.Key(p.A, p.B));
                 pairs.RemoveAt(i);
             }
             PairData.TieVersion++;
+            Events.LifePlanner.Instance?.OnDied(dead, friends);
         }
 
         // ---- Update ----
@@ -324,9 +327,9 @@ namespace DupeLife.Social
         /// <summary>Neither of the pair holds <paramref name="tie"/> with anyone (one partner and one best friend each).</summary>
         private bool Free(PairData p, Tie tie) => !Has(p.A, tie) && !Has(p.B, tie);
 
-        public void AddLog(LogKind kind, string a, string b, MomentKind moment = 0)
+        public void AddLog(LogKind kind, string a, string b, MomentKind moment = 0, int count = 0)
         {
-            log.Add(new LogEntry { Cycle = Cycle, KindValue = (int)kind, NameA = a, NameB = b, MomentValue = (int)moment });
+            log.Add(new LogEntry { Cycle = Cycle, KindValue = (int)kind, NameA = a, NameB = b, MomentValue = (int)moment, Count = count });
             if (log.Count > Tuning.MaxLogEntries)
             {
                 log.RemoveRange(0, log.Count - Tuning.MaxLogEntries);

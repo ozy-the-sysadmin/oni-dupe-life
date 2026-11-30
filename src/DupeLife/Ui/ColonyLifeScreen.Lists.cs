@@ -78,7 +78,12 @@ namespace DupeLife.Ui
                 case LogKind.BecamePartners:
                 case LogKind.BecameBestFriends:
                 case LogKind.PrintDay:
+                case LogKind.Party:
+                case LogKind.Celebration:
+                case LogKind.Dinner:
                     return UiBits.DarkGold;
+                case LogKind.Memorial:
+                    return UiBits.Hex(0xa9aec0);
                 case LogKind.BecameRivals:
                 case LogKind.PartnersEnded:
                 case LogKind.Grief:

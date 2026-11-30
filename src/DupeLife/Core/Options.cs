@@ -48,6 +48,14 @@ namespace DupeLife.Core
         /// <summary>A room with exactly two Comfy Beds owned by two partners counts as a Private Bedroom. Needs <see cref="Social"/>.</summary>
         [JsonProperty] public bool PartnerBedroom { get; set; } = true;
 
+        /// <summary>
+        /// Planned events: parties and celebrations (a Recreation Room and a party cake of 30 Mush Bars), dinners,
+        /// memorials, and their standing orders (print days, partnership anniversaries, memorials, a regular party). They
+        /// feed the Company track; no morale. Needs <see cref="Social"/>; planned from the Colony life screen. Off: nothing
+        /// is offered or run; plans, orders and a cake already placed stay in the colony as they are.
+        /// </summary>
+        [JsonProperty] public bool Parties { get; set; } = true;
+
         /// <summary>Cycles in a year: a Duplicant's print day comes round once a year.</summary>
         [JsonProperty] public int YearCycles { get; set; } = 50;
 

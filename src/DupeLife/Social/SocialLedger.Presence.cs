@@ -9,7 +9,8 @@ namespace DupeLife.Social
     /// <summary>
     /// Every 4 s: who is with whom. Duplicants in the same room (cavity) and doing the same off-duty thing share a
     /// moment (meal, break, flight); partners asleep in one room and rivals on a break together are events of their
-    /// days (no morale: Dupe Life leaves morale to the game); print days come round.
+    /// days (no morale: Dupe Life leaves morale to the game); print days come round (celebrated by friends or everyone,
+    /// as the standing order says); guests partying together share the party.
     /// </summary>
     public sealed partial class SocialLedger
     {
@@ -89,6 +90,7 @@ namespace DupeLife.Social
             present.Clear();
             presentById.Clear();
             int cycle = Cycle;
+            Events.GuestOrder printDays = Events.LifePlanner.PrintDayOrder;
             ChoreType eat = Db.Get().ChoreTypes.Eat;
             ScheduleBlockType recreation = Db.Get().ScheduleBlockTypes.Recreation;
             foreach (MinionIdentity m in Components.LiveMinionIdentities.Items)
@@ -118,7 +120,7 @@ namespace DupeLife.Social
                 {
                     p.Flying = craft.Status == Clustercraft.CraftStatus.InFlight;
                 }
-                p.PrintDay = IsPrintDay(m, cycle);
+                p.PrintDay = printDays != Events.GuestOrder.Off && IsPrintDay(m, cycle);
                 if (p.PrintDay)
                 {
                     StartPrintDay(m, id, cycle);
@@ -191,15 +193,28 @@ namespace DupeLife.Social
                     if (x.Activity == Activity.Eating && y.Activity == Activity.Eating)
                     {
                         AddMoment(x.Minion, y.Minion, MomentKind.SharedMeal);
+                        if (Events.LifePlanner.Running)
+                        {
+                            Events.LifePlanner.Instance?.OnAteTogether(x.Minion, y.Minion);
+                        }
                     }
                     else if (offDuty && (y.Activity == Activity.Eating || y.Activity == Activity.Break))
                     {
                         AddMoment(x.Minion, y.Minion, MomentKind.SharedBreak);
                     }
-                    if (offDuty && (y.Activity == Activity.Eating || y.Activity == Activity.Break) && (x.PrintDay || y.PrintDay))
+                    if (offDuty && (y.Activity == Activity.Eating || y.Activity == Activity.Break) && (x.PrintDay || y.PrintDay)
+                        && (Events.LifePlanner.PrintDayOrder == Events.GuestOrder.Everyone || tie == Tie.Friend || tie == Tie.BestFriend || tie == Tie.Partner))
                     {
                         MinionIdentity celebrant = x.PrintDay ? x.Minion : y.Minion;
-                        AddMoment(x.Minion, y.Minion, MomentKind.PrintDay, celebrant);
+                        if (AddMoment(x.Minion, y.Minion, MomentKind.PrintDay, celebrant) && Events.LifePlanner.Running)
+                        {
+                            MinionIdentity guest = celebrant == x.Minion ? y.Minion : x.Minion;
+                            LifeRecord.Note(guest.gameObject, LifeEvent.Celebrated, celebrant.gameObject);
+                        }
+                    }
+                    if (x.Minion.HasTag(GameTags.Partying) && y.Minion.HasTag(GameTags.Partying))
+                    {
+                        AddMoment(x.Minion, y.Minion, MomentKind.Partied);
                     }
                     if (x.Flying && y.Flying && x.World == y.World)
                     {

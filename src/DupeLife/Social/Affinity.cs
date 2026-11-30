@@ -226,8 +226,11 @@ namespace DupeLife.Social
                 {
                     return;
                 }
-                List<Link> mine = LinksOf(ledger, SocialLedger.IdOf(identity));
-                if (mine.Count == 0)
+                int me = SocialLedger.IdOf(identity);
+                List<Link> mine = LinksOf(ledger, me);
+                // A planned dinner seats the two together like partners, that cycle.
+                int dinner = Events.LifePlanner.Running && Events.LifePlanner.Instance != null ? Events.LifePlanner.Instance.DinnerWith(me) : 0;
+                if (mine.Count == 0 && dinner == 0)
                 {
                     return;
                 }
@@ -236,10 +239,15 @@ namespace DupeLife.Social
                 heldSeats.Clear();
                 foreach (Assignable seat in seats)
                 {
-                    if (seat.TryGetComponent(out Reservable r) && r.ReservedBy != null && r.ReservedBy != diner
-                        && TryTie(mine, SocialLedger.IdOf(r.ReservedBy.GetComponent<KPrefabID>()), out Tie tie))
+                    if (seat.TryGetComponent(out Reservable r) && r.ReservedBy != null && r.ReservedBy != diner)
                     {
-                        heldSeats.Add(new Held { Tie = tie, Spot = MakeSpot(seat.gameObject, Grid.PosToCell(seat)) });
+                        int other = SocialLedger.IdOf(r.ReservedBy.GetComponent<KPrefabID>());
+                        bool planned = dinner != 0 && other == dinner;
+                        Tie tie = Tie.Partner;
+                        if (planned || TryTie(mine, other, out tie))
+                        {
+                            heldSeats.Add(new Held { Tie = planned ? Tie.Partner : tie, Spot = MakeSpot(seat.gameObject, Grid.PosToCell(seat)) });
+                        }
                     }
                 }
                 if (heldSeats.Count == 0)

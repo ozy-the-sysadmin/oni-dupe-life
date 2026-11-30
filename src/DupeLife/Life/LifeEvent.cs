@@ -98,12 +98,18 @@ namespace DupeLife.Life
         Lonely = 84,                // the Social need low for days
         RanIntoRival = 85,          // B42
         FriendDied = 86,            // a friend or the partner died (highlight)
+
+        // ---- Added with planned events (good) ----
+        Partied = 87,               // came to a party
+        Celebrated = 88,            // came to a celebration, or celebrated a print day with the celebrant
+        DinnerTogether = 89,        // a planned or anniversary dinner, both in the same room
+        Memorial = 90,              // gathered at a friend's grave
     }
 
     /// <summary>What each event is worth to the daily score, to the Social need and to which track, and its text.</summary>
     internal static class LifeEvents
     {
-        public const int Count = 87;
+        public const int Count = 91;
 
         /// <summary>Daily-score value: small 0.5, normal 1; negative for bad events.</summary>
         private static readonly float[] Values = new float[Count]
@@ -122,6 +128,8 @@ namespace DupeLife.Life
             1f, 1f, 1f, 1f, 1f, 0.5f, 1f, 0.5f, 0.5f, 1f,
             // Bad 84-86
             -1f, -0.5f, -1f,
+            // Good 87-90
+            1f, 1f, 1f, 0.5f,
         };
 
         private const LifeTrack Cr = LifeTrack.Craft, Cf = LifeTrack.Comfort, Co = LifeTrack.Company, Di = LifeTrack.Discovery,
@@ -144,6 +152,8 @@ namespace DupeLife.Life
             Co, Co, Di, Di, Di, Ca, Ca, Ex, Co, Co,
             // Bad 84-86
             No, No, No,
+            // Good 87-90
+            Co, Co, Co, Co,
         };
 
         public static LifeTrack TrackOf(LifeEvent e) => Valid(e) ? Tracks[(int)e] : LifeTrack.None;
@@ -162,13 +172,19 @@ namespace DupeLife.Life
         {
             switch (e)
             {
+                case LifeEvent.Partied:
+                    return 30f;
+                case LifeEvent.Celebrated:
+                    return 20f;
                 case LifeEvent.BreakTogether:
                 case LifeEvent.AteTogether:
                     return 20f;
+                case LifeEvent.DinnerTogether:
                 case LifeEvent.Socialised:
                 case LifeEvent.GoodChat:
                 case LifeEvent.PhoneChat:
                     return 15f;
+                case LifeEvent.Memorial:
                 case LifeEvent.Greeted:
                 case LifeEvent.Disagreement:
                 case LifeEvent.Comforted:
@@ -273,6 +289,10 @@ namespace DupeLife.Life
                 case LifeEvent.Lonely: return Text.LifeLonely;
                 case LifeEvent.RanIntoRival: return Text.LifeRanIntoRival;
                 case LifeEvent.FriendDied: return Text.LifeFriendDied;
+                case LifeEvent.Partied: return Text.LifePartied;
+                case LifeEvent.Celebrated: return Text.LifeCelebrated;
+                case LifeEvent.DinnerTogether: return Text.LifeDinnerTogether;
+                case LifeEvent.Memorial: return Text.LifeMemorial;
                 default: return e.ToString();
             }
         }
