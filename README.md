@@ -92,13 +92,13 @@ repository's root. `oniprobe.json` names the mod and its test saves (the Gravita
 
 ```powershell
 <toolbox>\harness\oniprobe.ps1 list                                    # harness games already running, free memory
-<toolbox>\harness\oniprobe.ps1 start -Background -Instance dupelife
+<toolbox>\harness\oniprobe.ps1 start -Background -Instance dupelife -NoMinimize -VSyncOff -MaxFps 0
 <toolbox>\harness\oniprobe.ps1 test tests\TabsTest.cs OniTests.TabsTest.Run "check" -Background -Instance dupelife
 <toolbox>\harness\oniprobe.ps1 stop -Background -Instance dupelife
 ```
 
-Each test lists its steps in its header comment (`tests/DupeLifeLab.cs`, `tests/SharedBedTest.cs`, `tests/AffinityTest.cs`,
-`tests/TabsTest.cs`). Full harness reference: `<toolbox>\harness\README.md`.
+The full suite, call by call and in order, and the chains that need a restart: [tests/README.md](tests/README.md). Each
+test lists its steps in its header comment. Full harness reference: `<toolbox>\harness\README.md`.
 
 ## Save safety
 
