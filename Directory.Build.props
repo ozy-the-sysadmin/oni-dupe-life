@@ -15,7 +15,7 @@
     <GameManaged Condition="'$(GameManaged)' == '' and Exists('$(MSBuildThisFileDirectory)..\onimods\_refs\managed-764025')">$(MSBuildThisFileDirectory)..\onimods\_refs\managed-764025</GameManaged>
     <!-- The ONI Modding Toolbox version this mod uses (game paths for the build, the test harness and its test kit). Each
          machine keeps a read-only copy of the tag in %LOCALAPPDATA%\oni-modding-toolbox\v<version>. -->
-    <OniToolboxVersion>0.3.0</OniToolboxVersion>
+    <OniToolboxVersion>0.4.0</OniToolboxVersion>
     <OniToolboxDir Condition="'$(OniToolboxDir)' == ''">$(LOCALAPPDATA)\oni-modding-toolbox\v$(OniToolboxVersion)</OniToolboxDir>
     <OniToolboxDir>$(OniToolboxDir.TrimEnd('\'))</OniToolboxDir>
   </PropertyGroup>
