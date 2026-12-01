@@ -1,7 +1,8 @@
 # Dupe Life
 
 An Oxygen Not Included mod (U60, base game and Spaced Out). Duplicants form friendships, partnerships and rivalries
-from what already happens in the colony, and those ties change their morale and where they like to be. Not released.
+from what already happens in the colony, and those ties change where they like to be and feed their Fulfilment. Dupe Life adds nothing to the game's
+morale. Private Workshop beta.
 
 staticID `DupeLife`, assembly and namespace `DupeLife`, log prefix `[DupeLife]`.
 
@@ -57,8 +58,8 @@ staticID `DupeLife`, assembly and namespace `DupeLife`, log prefix `[DupeLife]`.
   cycle the day is scored (small events 0.5, normal 1, clamped to -3..+3) into a 20-cycle history and a Fulfilment
   meter (0-100; its rewards come later). Their favourite meal and pastime are learned from what they eat and use most;
   the bad event met on most days is their pet peeve and counts double.
-- **Social need**: chats, greetings, meals and breaks with others fill it, each cycle drains it. "Well socialised" (+1
-  morale) while high, "Lonely" (-1) after three cycles low.
+- **Social need**: chats, greetings, meals and breaks with others fill it, each cycle drains it. It feeds the Company
+  track (no morale); "Lonely" shows after three cycles low.
 - **Partner bedroom**: a room with exactly two Comfy Beds owned by two partners counts as a Private Bedroom.
 
 Every number is in `src/DupeLife/Social/Tuning.cs`, `Social/Moments.cs`, `Life/LifeEvent.cs` and `Life/LifeRecord*.cs`.
