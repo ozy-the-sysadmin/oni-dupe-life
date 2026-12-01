@@ -10,7 +10,7 @@
 //                 tie, bond, mood, memories), every Comfy Bed whose side B is owned (cell, owner), the planner's orders and plans (print days set to Everyone and a dinner planned first), then
 //                 pause and save to <name>.sav
 //   write:<on|off> write the mod's config.json in the running profile with every saved part (Social, SharedBed,
-//                 Fulfilment, SocialNeed, PartnerBedroom, Parties) on or off ("on" deletes it)
+//                 Fulfilment, SocialNeed, PartnerBedroom, Parties, GameTable) on or off ("on" deletes it)
 //   never         every part off: a colony that never used them has no ledger, no SharedBed component, no Duplicant
 //                 record, no planner, no cake
 //   off           every part off: the ledger, the beds and the Duplicants' days are back as noted; 60 game seconds change nothing
@@ -194,12 +194,13 @@ namespace OniTests
                 return;
             }
             Directory.CreateDirectory(Path.GetDirectoryName(path));
-            File.WriteAllText(path, "{ \"Social\": false, \"SharedBed\": false, \"Fulfilment\": false, \"SocialNeed\": false, \"PartnerBedroom\": false, \"Parties\": false }");
+            File.WriteAllText(path, "{ \"Social\": false, \"SharedBed\": false, \"Fulfilment\": false, \"SocialNeed\": false, \"PartnerBedroom\": false, \"Parties\": false, \"GameTable\": false }");
             o.Append("  wrote ").Append(path).Append('\n');
         }
 
         private static void Never(Report r)
         {
+            r.Check(!Assets.GetBuildingDef(DupeLife.Places.GameTableConfig.ID).ShowInBuildMenu, "the Game Table is not offered");
             r.Check(!Options.Instance.Social && !Options.Instance.SharedBed, "Social and SharedBed off");
             r.Check(SaveGame.Instance.GetComponent<SocialLedger>() == null, "a colony that never used Social has no ledger");
             r.Check(SaveGame.Instance.GetComponent<LifeColony>() == null, "nor a perk standing order");

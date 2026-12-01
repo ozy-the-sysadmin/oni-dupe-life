@@ -789,7 +789,9 @@ namespace OniTests
             {
                 r.Check(e.SelfModifiers.All(x => !MoraleAttributes.Contains(x.AttributeId)), "effect " + e.Id + " leaves morale alone");
             }
-            r.Equal(fulfilment ? 1 : 0, Db.Get().effects.resources.Count(e => e.Id.StartsWith("DupeLife_")), "Thriving is the only Dupe Life effect");
+            // The Game Table's two effects only mark who played recently: no modifiers.
+            r.Equal(fulfilment ? 1 : 0, Db.Get().effects.resources.Count(e => e.Id.StartsWith("DupeLife_") && e.SelfModifiers.Count > 0), "Thriving is the only Dupe Life effect with modifiers");
+            r.Check(Db.Get().effects.resources.Where(e => e.Id.StartsWith("DupeLife_") && e.Id != LifePerks.ThrivingEffect).All(e => e.SelfModifiers.Count == 0), "every other Dupe Life effect has none");
             foreach (Trait t in Db.Get().traits.resources.Where(t => t.Id.StartsWith("DupeLife_")))
             {
                 r.Check(t.SelfModifiers.All(x => !MoraleAttributes.Contains(x.AttributeId)), "perk " + t.Id + " leaves morale alone");

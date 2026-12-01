@@ -52,6 +52,9 @@ natural runs are split, and Life's stops as soon as the colony's own chats or th
 | 24 | `PartyTest.cs` | `berrytiers;berryparty` |
 | 25 | `PartyTest.cs` | `orders;nodlc` |
 | 26 | `PartyTest.cs` | `memorial;cleanup` |
+| 27 | `GameTableTest.cs` | `setup;check;play` |
+| 28 | `GameTableTest.cs` | `keep;game;rules` |
+| 29 | `GameTableTest.cs` | `keep;alone;cleanup` |
 
 Then `oniprobe.ps1 stop -Background -Instance dupelife`. The suite can run again in the same session: the labs are
 carved at new sites, and nothing in it is saved.
@@ -74,6 +77,8 @@ Options are read at load, and some checks need a save loaded again; these run on
 - `FulfilmentTest.cs`: `prepare;save:Fulfil_On`, then the off and back sessions in its header.
 - `SharedBedTest.cs`: `setup;sleep;view;save:SharedBed_P1`, `TestLab.Load SharedBed_P1`, `restored`.
 - `DupeLifeLab.cs`: `oldsave` after loading `DupeLife_OldSQ`.
+- `GameTableTest.cs`: `setup;write:off;save:GameTable_On`, restart, `TestLab.Load GameTable_On`, `kept;write:on`; then
+  start without the mod on `GameTable_On` (the table is gone, no error).
 
 Screenshots (`show*`, `pose*`, `scale:<f>` steps) are in each file's header; `AffinityTest.cs`'s `perf` leaves 40
 Duplicants in the colony: run it last, alone.
